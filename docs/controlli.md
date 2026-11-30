@@ -4,8 +4,9 @@
 | --- | --- |
 | WASD | Movimento |
 | Mouse | Mira |
-| Click sinistro | Rompi blocco / posiziona (modalità costruzione) |
-| C | Costruzione on/off |
+| Click sinistro | Rompi blocco (progressivo) |
+| Click destro | Posiziona blocco (sempre attivo) |
+| Rotella | Seleziona materiale nell'inventario |
 | E | Apri/chiudi inventario |
 | P | Cambia vista (prima, terza, frontale) |
 | Spazio | Salto |
