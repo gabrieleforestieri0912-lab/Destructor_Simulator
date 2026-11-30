@@ -38,3 +38,14 @@
 - Deciso l'uso di Lit come framework UI per i pannelli professionali (introduzione prevista in Fase 4), annotato in `docs/decisioni.md`.
 - Aggiunti test su brand, tema e i18n (37 test totali).
 - Aggiornata la documentazione, incluso `docs/interfaccia.md`.
+
+### Fase 4 — Strumenti tecnici neutri e primo pannello Lit
+
+- Aggiunto `src/domain/tools.ts`: ispezione, demolizione e posizionamento con ID stabili, portate in metri e flag `destructive`.
+- Tasti `1`/`2`/`3` per selezionare lo strumento; click sinistro applica lo strumento attivo, click destro resta il posizionamento rapido.
+- Aggiunto `src/core/actionLog.ts`: registro operazioni con sequenza, timestamp ISO e limite di 50 voci. Non è ancora un sistema undo.
+- Aggiunto `src/ui/ToolPanel.ts`: web component Lit `<demoplan-tool-panel>` con strumenti, materiale, ispezione, registro e dichiarazione sui crolli BFS.
+- Aggiunta la dipendenza `lit` senza decorator TypeScript; l'HUD imperativo resta invariato.
+- Etichette da gioco sostituite con termini tecnici; rimossi i pannelli morti vita e bulldozer.
+- Aggiunti test su strumenti e registro operazioni (44 test totali).
+- Aggiornata la documentazione, incluso `docs/strumenti.md`.

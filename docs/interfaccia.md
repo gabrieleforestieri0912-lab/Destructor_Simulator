@@ -43,4 +43,4 @@ I messaggi tecnici e i log restano in italiano e fuori dal dizionario: in partic
 
 ## Framework UI
 
-La decisione è **Lit**, annotata in `docs/decisioni.md`. La dipendenza sarà aggiunta nella Fase 4 con i primi strumenti tecnici; in questa fase l'HUD resta imperativo e non viene riscritto.
+La decisione è **Lit**, annotata in `docs/decisioni.md`. La dipendenza è stata aggiunta nella Fase 4 con il primo pannello `<demoplan-tool-panel>` (`src/ui/ToolPanel.ts`). L'HUD resta imperativo e non è stato riscritto: Lit viene affiancato per i pannelli tecnici. Le proprietà reattive usano `static properties`, senza decorator né modifiche a `tsconfig.json`. Dettagli in `docs/strumenti.md`.

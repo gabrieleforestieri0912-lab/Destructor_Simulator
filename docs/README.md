@@ -1,6 +1,6 @@
 # Destructor Simulator — fase di transizione verso DemoPlan
 
-Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 3 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione e interfaccia localizzabile (italiano predefinito).
+Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 4 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione, interfaccia localizzabile (italiano predefinito) e strumenti tecnici neutri con registro operazioni.
 
 ## Avvio
 
@@ -21,13 +21,15 @@ Verifica completa:
 | Azione | Comando |
 | --- | --- |
 | Movimento / mira | WASD, mouse |
-| Rompi blocco (progressivo) | Click sinistro |
-| Posiziona blocco selezionato | Click destro |
+| Seleziona strumento (ispezione / demolizione / posizionamento) | 1 / 2 / 3 |
+| Applica strumento attivo | Click sinistro |
+| Posiziona materiale selezionato | Click destro |
 | Seleziona materiale | Rotella mouse |
-| Inventario | E |
+| Catalogo materiali | E |
 | Salto / scatto / volo | Spazio / Shift / V |
 | Viste | P |
 | Pausa | Esc |
+| Connessione a terra (non verifica strutturale) | K |
 | Salva progetto `.demoplan` | Ctrl+S |
 | Carica progetto `.demoplan` o JSON legacy | Ctrl+O |
 
@@ -36,11 +38,12 @@ Verifica completa:
 - `src/main.ts` — bootstrap con error boundary installato prima del gioco.
 - `src/core/Game.ts` — loop, input, camera, HUD, interazione.
 - `src/core/logger.ts`, `src/core/errorBoundary.ts` — log strutturati e avvisi all'utente.
+- `src/core/actionLog.ts` — registro operazioni con sequenza e timestamp ISO.
 - `src/world/` — griglia voxel, mesher, materiali, generazione e computo area di lavoro.
-- `src/player/` — controller prima persona (fino alla Fase 4).
+- `src/player/` — controller prima persona.
 - `src/fx/` — polvere, detriti e audio minimo.
-- `src/ui/` — HUD, tema e helper DOM.
-- `src/domain/` — unità SI, catalogo materiali e formato progetto.
+- `src/ui/` — HUD, tema, helper DOM e pannello Lit degli strumenti.
+- `src/domain/` — unità SI, catalogo materiali, formato progetto e strumenti tecnici.
 - `src/app/brand.ts` — nome DemoPlan configurabile e provvisorio.
 - `src/ui/theme.css`, `src/ui/theme.ts` — palette nero/arancione e variabili CSS.
 - `src/i18n/` — dizionari tipizzati italiano/inglese e applicazione `data-i18n`.
@@ -56,4 +59,4 @@ Verifica completa:
 
 Le funzioni professionali (scenari, report PDF/XLSX, import IFC/OBJ, formazione, movimento terra) sono implementate nelle fasi successive. Il computo si limita al conteggio iniziale dei voxel nell'area di lavoro; il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
-Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`.
+Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`.

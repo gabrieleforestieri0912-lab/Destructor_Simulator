@@ -16,7 +16,12 @@ import { DebrisSystem } from '../fx/Debris';
 import { AudioEngine } from '../fx/AudioEngine';
 import { HUD } from '../ui/HUD';
 import { requireElement } from '../ui/requireElement';
+import { ensureToolPanelRegistered, type ToolPanel } from '../ui/ToolPanel';
 import { logger } from './logger';
+import { ActionLog, type VoxelPosition } from './actionLog';
+import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
+import { materialForVoxel } from '../domain/materialCatalog';
+import { voxelVolume, volumeToMass } from '../domain/units';
 import {
   decodeProject,
   describeDecodeError,
@@ -121,6 +126,9 @@ export class Game {
   readonly sunDir: THREE.Vector3;
   private readonly world: VoxelWorld;
   private readonly hud: HUD;
+  private readonly toolPanel: ToolPanel;
+  private readonly actionLog: ActionLog;
+  private activeTool: ToolId;
   private readonly audio: AudioEngine;
   private readonly fx: ParticleSystem;
   private readonly debris: DebrisSystem;
@@ -176,6 +184,8 @@ export class Game {
     this.handSwing = 0;
     this.inventoryItems = [1, 2, 3, 7, 11, 4, 5, 14];
     this.selectedSlot = 0;
+    this.activeTool = DEFAULT_TOOL;
+    this.actionLog = new ActionLog();
     this.structuralView = false;
     this.structuralMarkers = [];
     this.structuralTimer = 0;
@@ -212,6 +222,9 @@ export class Game {
     this.hud = new HUD();
     this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
     this.hud.setSelectedSlot(this.selectedSlot);
+    ensureToolPanelRegistered();
+    this.toolPanel = requireElement<ToolPanel>('tool-panel');
+    this.syncToolPanel();
     this.audio = new AudioEngine();
     this.world = new VoxelWorld(this.scene, this.renderer);
     this.renderRadius = 4;
@@ -434,6 +447,9 @@ export class Game {
     this.fx.clear();
     this.breakProgress.clear();
     this.lastBreakKey = null;
+    this.actionLog.clear();
+    this.toolPanel.inspection = '';
+    this.syncToolPanel();
     // rimuovi i drop rimasti (geometria condivisa: non dispose)
     for (const d of this.drops) {
       this.scene.remove(d.mesh);
@@ -801,7 +817,7 @@ export class Game {
         }
       }
       if (e.button === 0) {
-        this.breakBlock();
+        this.applyTool();
       } else if (e.button === 2) {
         this.placeBlock();
       }
@@ -822,6 +838,15 @@ export class Game {
       if (this.state !== 'playing') return;
 
       switch (e.code) {
+        case 'Digit1':
+          this.setActiveTool('inspect');
+          break;
+        case 'Digit2':
+          this.setActiveTool('demolish');
+          break;
+        case 'Digit3':
+          this.setActiveTool('place');
+          break;
         case 'KeyE': {
           // apri/chiudi inventario
           const inv = document.getElementById('inventory');
@@ -862,7 +887,12 @@ export class Game {
         }
         case 'KeyK': {
           this.structuralView = !this.structuralView;
-          this.hud.toast(this.structuralView ? 'ANALISI STRUTTURALE ON' : 'ANALISI STRUTTURALE OFF', 1400);
+          this.hud.toast(
+            this.structuralView
+              ? 'CONNESSIONE A TERRA ON — NON VERIFICA STRUTTURALE'
+              : 'CONNESSIONE A TERRA OFF',
+            1800,
+          );
           if (!this.structuralView) this.clearStructuralMarkers();
           else this.updateStructuralMarkers();
           break;
@@ -884,12 +914,85 @@ export class Game {
 
   // bulldozer rimosso
 
-  breakBlock(): void {
+  /** Allinea il pannello Lit allo stato corrente di strumenti, materiale e registro. */
+  private syncToolPanel(): void {
+    const materialId = this.inventoryItems[this.selectedSlot] ?? MAT.AIR;
+    const material = materialForVoxel(materialId);
+    this.toolPanel.activeTool = this.activeTool;
+    this.toolPanel.materialLabel = material?.name ?? 'Nessun materiale';
+    this.toolPanel.materialDetail = material === undefined
+      ? ''
+      : `${material.densityKgM3} kg/m³ · ${material.source}`;
+    this.toolPanel.actions = this.actionLog.latest();
+  }
+
+  private recordAction(tool: ToolId, materialId: number, voxel: VoxelPosition): void {
+    const action = this.actionLog.record({ tool, materialId, voxel });
+    logger.info('operazione strumento', {
+      sequence: action.sequence,
+      tool,
+      materialId,
+      voxel: { x: voxel.x, y: voxel.y, z: voxel.z },
+    });
+    this.syncToolPanel();
+  }
+
+  setActiveTool(tool: ToolId): void {
+    this.activeTool = tool;
+    this.breakProgress.clear();
+    this.lastBreakKey = null;
+    this.hud.toast(`STRUMENTO: ${toolById(tool).id.toUpperCase()}`, 1000);
+    this.syncToolPanel();
+  }
+
+  /** Applica lo strumento attivo al blocco puntato. */
+  applyTool(): void {
+    const tool = toolById(this.activeTool);
     const { origin, dir } = this.player.getRay();
-    const hit = this.world.raycast(origin, dir, 6);
+    const hit = this.world.raycast(origin, dir, tool.reachM);
     if (!hit.hit) return;
-    const m = this.world.get(hit.x, hit.y, hit.z);
-    const key = `${hit.x},${hit.y},${hit.z}`;
+    if (tool.id === 'inspect') {
+      this.inspectBlock(hit);
+      return;
+    }
+    if (tool.id === 'place') {
+      this.placeBlock(hit);
+      return;
+    }
+    this.breakBlock(hit);
+  }
+
+  /** Ispezione non distruttiva: dati grezzi del voxel, senza giudizi strutturali. */
+  inspectBlock(hit: RaycastHit): void {
+    if (!hit.hit) return;
+    const materialId = this.world.get(hit.x, hit.y, hit.z);
+    if (materialId === MAT.AIR) {
+      this.toolPanel.inspection = '';
+      return;
+    }
+    const material = materialForVoxel(materialId);
+    const volume = voxelVolume(VS);
+    const mass = material === undefined ? null : volumeToMass(volume, material.densityKgM3);
+    const x = ((hit.x + 0.5) * VS).toFixed(2);
+    const y = ((hit.y + 0.5) * VS).toFixed(2);
+    const z = ((hit.z + 0.5) * VS).toFixed(2);
+    this.toolPanel.inspection = [
+      material?.name ?? `ID ${materialId}`,
+      `x ${x} m · y ${y} m · z ${z} m`,
+      `${volume.toFixed(4)} m³${mass === null ? '' : ` · ${mass.toFixed(1)} kg (stima)`}`,
+    ].join('\n');
+    this.recordAction('inspect', materialId, { x: hit.x, y: hit.y, z: hit.z });
+  }
+
+  breakBlock(hit?: RaycastHit): void {
+    let target = hit;
+    if (target === undefined) {
+      const { origin, dir } = this.player.getRay();
+      target = this.world.raycast(origin, dir, toolById('demolish').reachM);
+    }
+    if (!target.hit) return;
+    const m = this.world.get(target.x, target.y, target.z);
+    const key = `${target.x},${target.y},${target.z}`;
     if (this.lastBreakKey !== key) {
       this.breakProgress.clear();
       this.lastBreakKey = key;
@@ -897,7 +1000,7 @@ export class Game {
     const hardness = m === 7 || m === 3 || m === 4 || m === 9 ? 6 : m === 11 ? 2 : 4;
     const hits = (this.breakProgress.get(key) ?? 0) + 1;
     this.audio.init();
-    this.audio.impact(soundOf(m) || 'grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 0.6);
+    this.audio.impact(soundOf(m) || 'grass', new THREE.Vector3((target.x + 0.5), (target.y + 0.5), (target.z + 0.5)), 0.6);
     this.hud.pulseCrosshair();
     if (hits < hardness) {
       this.breakProgress.set(key, hits);
@@ -905,11 +1008,13 @@ export class Game {
     }
     this.breakProgress.delete(key);
     this.lastBreakKey = null;
-    this.world.set(hit.x, hit.y, hit.z, 0);
-    this.score += 1;
-    this.inventory.set(m, (this.inventory.get(m) ?? 0) + 1);
-    this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
-    this.handSwing = 1;
+    if (this.world.set(target.x, target.y, target.z, MAT.AIR)) {
+      this.score += 1;
+      this.inventory.set(m, (this.inventory.get(m) ?? 0) + 1);
+      this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
+      this.handSwing = 1;
+      this.recordAction('demolish', m, { x: target.x, y: target.y, z: target.z });
+    }
   }
 
   selectSlot(index: number): void {
@@ -920,18 +1025,22 @@ export class Game {
       this.hand.material.color.setHex(p ? p.color : 0xffffff);
     }
     this.hud.setSelectedSlot(this.selectedSlot);
+    this.syncToolPanel();
   }
 
-  placeBlock(): void {
-    const { origin, dir } = this.player.getRay();
-    const hit = this.world.raycast(origin, dir, 30);
-    if (!hit.hit) return;
-    const nx = hit.nx > 0 ? 1 : hit.nx < 0 ? -1 : 0;
-    const ny = hit.ny > 0 ? 1 : hit.ny < 0 ? -1 : 0;
-    const nz = hit.nz > 0 ? 1 : hit.nz < 0 ? -1 : 0;
-    const vx = hit.x + nx;
-    const vy = hit.y + ny;
-    const vz = hit.z + nz;
+  placeBlock(hit?: RaycastHit): void {
+    let target = hit;
+    if (target === undefined) {
+      const { origin, dir } = this.player.getRay();
+      target = this.world.raycast(origin, dir, toolById('place').reachM);
+    }
+    if (!target.hit) return;
+    const nx = target.nx > 0 ? 1 : target.nx < 0 ? -1 : 0;
+    const ny = target.ny > 0 ? 1 : target.ny < 0 ? -1 : 0;
+    const nz = target.nz > 0 ? 1 : target.nz < 0 ? -1 : 0;
+    const vx = target.x + nx;
+    const vy = target.y + ny;
+    const vz = target.z + nz;
     if (!this.world.inBounds(vx, vy, vz)) return;
     if (this.world.get(vx, vy, vz) !== 0) return;
     const center = new THREE.Vector3((vx + 0.5) * VS, (vy + 0.5) * VS, (vz + 0.5) * VS);
@@ -943,6 +1052,7 @@ export class Game {
       this.hud.toast('BLOCCO POSATO', 600);
       this.audio.init();
       this.audio.impact(soundOf(matId) || 'stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
+      this.recordAction('place', matId, { x: vx, y: vy, z: vz });
     }
   }
 
@@ -1094,6 +1204,9 @@ export class Game {
     this.world.rebuildAll();
     this.score = 0;
     this.buildUndo = [];
+    this.actionLog.clear();
+    this.toolPanel.inspection = '';
+    this.syncToolPanel();
     this.clearStructuralMarkers();
     this.hud.setStats(this.score, this.world.percent, this.world.destroyedCount);
     logger.info(message, { voxelCount: data.length, targetTotal });

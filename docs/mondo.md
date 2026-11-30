@@ -38,6 +38,6 @@ Esempio verificato da test: 64 voxel da 0,25 m formano 1 m³; con densità prede
 
 I crolli attuali si basano solo sulla connessione a terra dei voxel (BFS), non su carichi, travi o resistenza dei materiali. Il software non è uno strumento di verifica strutturale.
 
-La percentuale di avanzamento usa l'area di lavoro definita in `TARGET`; il conteggio iniziale verrà collegato a creazione/importazione del progetto nella Fase 5.
+La percentuale di avanzamento usa l'area di lavoro definita in `TARGET`; il conteggio iniziale è collegato a creazione e importazione del progetto dalla Fase 2 (`src/world/targetCount.ts`).
 
 La minimappa in alto a destra mostra il livello superficiale reale e riflette le modifiche del giocatore; la scala è ricavata da `GRID`, non da costanti fisse.
