@@ -29,8 +29,11 @@ export class Game {
     this.shockwaves = [];
     this.resetArmed = false;
     this.resetTimer = null;
-    this.buildMode = false;
     this.buildUndo = [];
+    this.breakProgress = new Map();
+    this.lastBreakKey = null;
+    this.inventoryItems = [1, 2, 3, 7, 11, 4, 5, 14];
+    this.selectedSlot = 0;
     this.structuralView = false;
     this.structuralMarkers = [];
     this.structuralTimer = 0;
@@ -50,6 +53,8 @@ export class Game {
     this.setupPost();
 
     this.hud = new HUD();
+    this.hud.setInventoryItems(this.inventoryItems);
+    this.hud.setSelectedSlot(this.selectedSlot);
     this.audio = new AudioEngine();
     this.world = new VoxelWorld(this.scene, this.renderer);
     this.renderRadius = 4;
@@ -89,6 +94,7 @@ export class Game {
     this.hand = new THREE.Mesh(handGeo, handMat);
     this.hand.position.set(0.35, -0.35, -0.6);
     this.camera.add(this.hand);
+    this.selectSlot(0);
 
     this.animate = this.animate.bind(this);
     requestAnimationFrame(this.animate);
@@ -263,6 +269,9 @@ export class Game {
     this.milestones.clear();
     this.debris.clear();
     this.fx.clear();
+    this.breakProgress.clear();
+    this.lastBreakKey = null;
+    this.hud.setBreakProgress(0);
     // rimuovi i drop rimasti (geometria condivisa: non dispose)
     for (const d of this.drops) {
       this.scene.remove(d.mesh);
@@ -629,10 +638,17 @@ export class Game {
         }
       }
       if (e.button === 0) {
-        if (this.buildMode) this.placeBlock();
-        else this.breakBlock();
+        this.breakBlock();
+      } else if (e.button === 2) {
+        this.placeBlock();
       }
     });
+
+    window.addEventListener('wheel', (e) => {
+      if (this.state !== 'playing') return;
+      const dir = e.deltaY > 0 ? 1 : -1;
+      this.selectSlot(this.selectedSlot + dir);
+    }, { passive: true });
 
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -663,15 +679,6 @@ export class Game {
         case 'KeyM': {
           this.audio.setMuted(!this.audio.muted);
           this.hud.toast(this.audio.muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO', 1200);
-          break;
-        }
-        case 'KeyC': {
-          this.buildMode = !this.buildMode;
-          this.hud.toast(this.buildMode ? 'MODALITÀ COSTRUZIONE' : 'MODALITÀ DEMOLIZIONE', 1400);
-          break;
-        }
-        case 'KeyZ': {
-          if (this.buildMode) this.undoBuild();
           break;
         }
         case 'KeyS': {
@@ -717,11 +724,35 @@ export class Game {
     const hit = this.world.raycast(origin, dir, 6);
     if (!hit || !hit.hit) return;
     const m = this.world.get(hit.x, hit.y, hit.z);
+    const key = `${hit.x},${hit.y},${hit.z}`;
+    if (this.lastBreakKey !== key) {
+      this.breakProgress.clear();
+      this.lastBreakKey = key;
+    }
+    const hardness = m === 7 || m === 3 || m === 4 || m === 9 ? 6 : m === 11 ? 2 : 4;
+    const hits = (this.breakProgress.get(key) || 0) + 1;
+    this.audio.init();
+    this.audio.impact(soundOf(m) || 'grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 0.6);
+    this.hud.pulseCrosshair();
+    if (hits < hardness) {
+      this.breakProgress.set(key, hits);
+      this.hud.setBreakProgress(hits / hardness);
+      return;
+    }
+    this.breakProgress.delete(key);
+    this.lastBreakKey = null;
+    this.hud.setBreakProgress(0);
     this.world.set(hit.x, hit.y, hit.z, 0);
     this.score += 1;
-    this.hud.pulseCrosshair();
-    this.audio.init();
-    this.audio.impact(soundOf(m) || 'grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 1);
+  }
+
+  selectSlot(index) {
+    this.selectedSlot = (index + this.inventoryItems.length) % this.inventoryItems.length;
+    if (this.hand) {
+      const p = MAT_PROPS[this.inventoryItems[this.selectedSlot]];
+      this.hand.material.color.setHex(p ? p.color : 0xffffff);
+    }
+    this.hud.setSelectedSlot(this.selectedSlot);
   }
 
   placeBlock() {
@@ -738,12 +769,12 @@ export class Game {
     if (this.world.get(vx, vy, vz) !== 0) return;
     const center = new THREE.Vector3((vx + 0.5) * VS, (vy + 0.5) * VS, (vz + 0.5) * VS);
     if (center.distanceTo(this.player.pos) < 1.2) return;
-    if (this.world.set(vx, vy, vz, MAT.CONCRETE)) {
+    if (this.world.set(vx, vy, vz, this.inventoryItems[this.selectedSlot])) {
       this.buildUndo.push({ x: vx, y: vy, z: vz });
       if (this.buildUndo.length > 50) this.buildUndo.shift();
       this.hud.toast('BLOCCO POSATO', 600);
       this.audio.init();
-      this.audio.impact('stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
+      this.audio.impact(soundOf(this.inventoryItems[this.selectedSlot]) || 'stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
     }
   }
 

@@ -54,6 +54,26 @@ export class HUD {
     this.loadingOverlay.classList.toggle('hidden', !show);
   }
 
+  setBreakProgress(value) {
+    const el = document.getElementById('break-fill');
+    if (!el) return;
+    el.style.width = Math.min(100, value * 100) + '%';
+  }
+
+  setInventoryItems(items) {
+    const slots = document.querySelectorAll('#inventory .inv-slot');
+    slots.forEach((slot, i) => {
+      const p = MAT_PROPS ? MAT_PROPS[items[i]] : null;
+      slot.style.background = p ? '#' + p.color.toString(16).padStart(6, '0') : '#888';
+      slot.title = p ? p.sound.toUpperCase() : '';
+    });
+  }
+
+  setSelectedSlot(index) {
+    const slots = document.querySelectorAll('#inventory .inv-slot');
+    slots.forEach((el, i) => el.classList.toggle('active', i === index));
+  }
+
   setActiveSlot(index) {
     this.hotbar.forEach((el, i) => {
       el.classList.toggle('active', i === index);

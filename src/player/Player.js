@@ -22,8 +22,8 @@ export class Player {
     this.speed = 4.6;
     this.sprintSpeed = 7.6;
     this.flySpeed = 14;
-    this.jumpVel = 5.7;
-    this.gravity = 20;
+    this.jumpVel = 6.4;
+    this.gravity = 28;
 
     this.onGround = false;
     this.wasOnGround = false;
