@@ -124,3 +124,8 @@
 - Aggiunto comando I per importare un modello OBJ nel mondo voxel.
 - Aggiunti test sull'importazione (92 test totali).
 - Aggiornata la documentazione, incluso docs/controlli.md e docs/decisioni.md.
+### Fase 14 — Motore professionale headless
+
+- Aggiunto src/engine/professionalEngine.ts: motore professionale senza dipendenze dal DOM.
+- Aggiunti test sul motore (96 test totali).
+- Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.

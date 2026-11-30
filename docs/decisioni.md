@@ -114,3 +114,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 13 aggiunge l'importazione di modelli OBJ con voxelizzazione superficiale, senza dipendenze esterne. Non vengono ancora aggiunti IFC, scenari multiutente o separazione completa ngine/iewer/modules.
 - **Importazione**: il file viene letto nel browser, analizzato in src/import/objVoxelizer.ts e convertito in voxel con materiale selezionato. Il modello viene centrato e scalato per occupare l'80% della griglia.
 - **Limiti**: la voxelizzazione è superficiale (solo triangoli), non riempie l'interno del solido e non preserva unità o scala originale. I modelli complessi possono produrre risultati approssimati.
+## Fase 14
+
+- **Ambito interpretato**: la Fase 14 introduce un motore professionale headless (src/engine/professionalEngine.ts) che incapsula analisi, scenari e metadati di progetto. Non completa ancora la separazione ngine/iewer/modules e non aggiunge import IFC o scenari multiutente.
+- **Separazione parziale**: il motore non dipende dal DOM né da Three.js e può essere testato in isolamento. Il Simulator continua a possedere il mondo voxel e il rendering.
+- **Limiti**: il motore non gestisce ancora il voxel world né il rendering; la separazione completa resta nelle fasi successive.
