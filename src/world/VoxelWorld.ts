@@ -1,46 +1,93 @@
 import * as THREE from 'three';
-import { CHUNK, SX, SY, SZ, VS, GY, TARGET } from './constants.js';
-import { MAT } from './materials.js';
-import { buildChunkGeometry } from './ChunkMesher.js';
-import { createSurfaceTextures } from './textures.js';
+import { CHUNK, GY, GRID, SX, SY, SZ, TARGET, VS } from './constants';
+import { MAT } from './materials';
+import { buildChunkGeometry, type VoxelReader } from './ChunkMesher';
+import { createSurfaceTextures } from './textures';
 
-const CX = SX / CHUNK;
-const CY = SY / CHUNK;
-const CZ = SZ / CHUNK;
+const CX = Math.ceil(GRID.sx / GRID.chunk);
+const CY = Math.ceil(GRID.sy / GRID.chunk);
+const CZ = Math.ceil(GRID.sz / GRID.chunk);
 const CHUNK_COUNT = CX * CY * CZ;
-const PLANE = SX * SZ;
+const PLANE = GRID.sx * GRID.sz;
 const MAX_COMPONENT = 32000;
 
-const chunkKey = (cx, cy, cz) => cx + CX * (cz + CZ * cy);
+const chunkKey = (cx: number, cy: number, cz: number): number => cx + CX * (cz + CZ * cy);
 
-function hash3(x, y, z) {
+function hash3(x: number, y: number, z: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967295;
 }
 
-export class VoxelWorld {
-  constructor(scene, renderer) {
+export interface RemoveOptions {
+  readonly kind?: string;
+}
+
+export interface DestroyEvent {
+  readonly center: THREE.Vector3;
+  readonly radius: number;
+  readonly removed: number[];
+  readonly count: number;
+  readonly targetCount: number;
+  readonly kind: string;
+}
+
+export interface CollapseEvent {
+  readonly removed: number[];
+  readonly count: number;
+}
+
+export type RaycastHit =
+  | { readonly hit: false }
+  | {
+      readonly hit: true;
+      readonly x: number;
+      readonly y: number;
+      readonly z: number;
+      readonly nx: number;
+      readonly ny: number;
+      readonly nz: number;
+      readonly dist: number;
+      readonly point: THREE.Vector3;
+    };
+
+interface ChunkEntry {
+  opaque: THREE.Mesh | null;
+  glass: THREE.Mesh | null;
+}
+
+type MeshType = 'opaque' | 'glass';
+
+export class VoxelWorld implements VoxelReader {
+  readonly scene: THREE.Scene;
+  readonly data: Uint8Array;
+  readonly visit: Uint32Array;
+  stamp = 1;
+
+  readonly group: THREE.Group;
+  readonly chunks = new Map<number, ChunkEntry>();
+  readonly dirty = new Set<number>();
+  readonly pendingSupport = new Set<number>();
+  supportTimer = 0;
+
+  targetTotal = 0;
+  destroyedTarget = 0;
+  destroyedCount = 0;
+  onDestroy: ((event: DestroyEvent) => void) | null = null;
+  onCollapse: ((event: CollapseEvent) => void) | null = null;
+
+  private readonly material: THREE.MeshStandardMaterial;
+  private readonly glassMaterial: THREE.MeshStandardMaterial;
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene;
-    this.data = new Uint8Array(SX * SY * SZ);
-    this.visit = new Uint32Array(SX * SY * SZ);
-    this.stamp = 1;
+    this.data = new Uint8Array(GRID.sx * GRID.sy * GRID.sz);
+    this.visit = new Uint32Array(GRID.sx * GRID.sy * GRID.sz);
 
     this.group = new THREE.Group();
     this.group.name = 'voxel-world';
     scene.add(this.group);
-
-    this.chunks = new Map();
-    this.dirty = new Set();
-    this.pendingSupport = new Set();
-    this.supportTimer = 0;
-
-    this.targetTotal = 0;
-    this.destroyedTarget = 0;
-    this.destroyedCount = 0;
-    this.onDestroy = null;
-    this.onCollapse = null;
 
     const tex = createSurfaceTextures(renderer);
 
@@ -50,10 +97,10 @@ export class VoxelWorld {
       normalMap: tex.normalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughness: 0.9,
-      metalness: 0.0,
+      metalness: 0,
       envMapIntensity: 0.55,
     });
-    this.material.onBeforeCompile = (shader) => {
+    this.material.onBeforeCompile = (shader: THREE.WebGLProgramParametersWithUniforms): void => {
       shader.vertexShader =
         'attribute float aRough;\nattribute float aMetal;\nvarying float vRough;\nvarying float vMetal;\n' +
         shader.vertexShader.replace(
@@ -72,72 +119,60 @@ export class VoxelWorld {
             '#include <metalnessmap_fragment>\n  metalnessFactor = vMetal;',
           );
     };
-    this.material.customProgramCacheKey = () => 'voxel-pbr-v1';
+    this.material.customProgramCacheKey = (): string => 'voxel-pbr-v1';
 
     this.glassMaterial = new THREE.MeshStandardMaterial({
       vertexColors: true,
       transparent: true,
       opacity: 0.3,
       roughness: 0.05,
-      metalness: 0.0,
+      metalness: 0,
       depthWrite: false,
       envMapIntensity: 1.3,
       side: THREE.DoubleSide,
     });
   }
 
-  // ---------------------------------------------------------------- voxel
-
-  idx(x, y, z) {
-    return (y * SZ + z) * SX + x;
+  idx(x: number, y: number, z: number): number {
+    return (y * GRID.sz + z) * GRID.sx + x;
   }
 
-  inBounds(x, y, z) {
-    return x >= 0 && x < SX && y >= 0 && y < SY && z >= 0 && z < SZ;
+  inBounds(x: number, y: number, z: number): boolean {
+    return x >= 0 && x < GRID.sx && y >= 0 && y < GRID.sy && z >= 0 && z < GRID.sz;
   }
 
-  get(x, y, z) {
+  get(x: number, y: number, z: number): number {
     if (!this.inBounds(x, y, z)) return MAT.AIR;
-    return this.data[this.idx(x, y, z)];
+    return this.data[this.idx(x, y, z)] ?? 0;
   }
 
-  // Usato dal mesher: fuori dal mondo lateralmente è roccia (così non
-  // vediamo le facce esterne del terreno), sopra è aria.
-  getMesh(x, y, z) {
+  getMesh(x: number, y: number, z: number): number {
     if (y < 0) return MAT.STONE;
-    if (y >= SY) return MAT.AIR;
-    if (x < 0 || x >= SX || z < 0 || z >= SZ) return MAT.STONE;
-    return this.data[this.idx(x, y, z)];
+    if (y >= GRID.sy) return MAT.AIR;
+    if (x < 0 || x >= GRID.sx || z < 0 || z >= GRID.sz) return MAT.STONE;
+    return this.data[this.idx(x, y, z)] ?? 0;
   }
 
-  solid(x, y, z) {
-    if (x < 0 || x >= SX || z < 0 || z >= SZ || y < 0) return true;
-    if (y >= SY) return false;
-    return this.data[this.idx(x, y, z)] !== 0;
+  solid(x: number, y: number, z: number): boolean {
+    if (x < 0 || x >= GRID.sx || z < 0 || z >= GRID.sz || y < 0) return true;
+    if (y >= GRID.sy) return false;
+    return (this.data[this.idx(x, y, z)] ?? 0) !== 0;
   }
 
-  set(x, y, z, m) {
+  set(x: number, y: number, z: number, material: number): boolean {
     if (!this.inBounds(x, y, z)) return false;
     const i = this.idx(x, y, z);
-    if (this.data[i] === m) return false;
-    this.data[i] = m;
+    if (this.data[i] === material) return false;
+    this.data[i] = material;
     this.dirty.add(chunkKey(x >> 4, y >> 4, z >> 4));
     return true;
   }
 
-  isTarget(x, y, z) {
-    return (
-      y >= GY &&
-      x >= TARGET.x0 &&
-      x <= TARGET.x1 &&
-      z >= TARGET.z0 &&
-      z <= TARGET.z1
-    );
+  isTarget(x: number, y: number, z: number): boolean {
+    return y >= GY && x >= TARGET.x0 && x <= TARGET.x1 && z >= TARGET.z0 && z <= TARGET.z1;
   }
 
-  // --------------------------------------------------------------- chunks
-
-  rebuildChunk(key) {
+  rebuildChunk(key: number): void {
     const cx = key % CX;
     const rest = Math.floor(key / CX);
     const cz = rest % CZ;
@@ -153,7 +188,13 @@ export class VoxelWorld {
     this.applyMesh(entry, 'glass', glass, this.glassMaterial, false);
   }
 
-  applyMesh(entry, type, geometry, material, shadows) {
+  private applyMesh(
+    entry: ChunkEntry,
+    type: MeshType,
+    geometry: THREE.BufferGeometry | null,
+    material: THREE.Material,
+    shadows: boolean,
+  ): void {
     const current = entry[type];
     if (!geometry) {
       if (current) {
@@ -178,34 +219,30 @@ export class VoxelWorld {
     entry[type] = mesh;
   }
 
-  rebuildAll() {
-    for (let key = 0; key < CHUNK_COUNT; key++) {
-      this.rebuildChunk(key);
-    }
+  rebuildAll(): void {
+    for (let key = 0; key < CHUNK_COUNT; key++) this.rebuildChunk(key);
     this.dirty.clear();
   }
 
-  setRenderRadius(px, pz, radiusChunks) {
-    const pcx = Math.floor(px / (CHUNK * 1.0));
-    const pcz = Math.floor(pz / (CHUNK * 1.0));
-    const CX = Math.ceil(128 / CHUNK);
-    const CZ = Math.ceil(128 / CHUNK);
+  setRenderRadius(px: number, pz: number, radiusChunks: number): void {
+    const pcx = Math.floor(px / (CHUNK * VS));
+    const pcz = Math.floor(pz / (CHUNK * VS));
     for (const [key, entry] of this.chunks) {
       const cx = key % CX;
       const rest = Math.floor(key / CX);
       const cz = rest % CZ;
       const d = Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz));
       const visible = d <= radiusChunks;
-      for (const type of ['opaque', 'glass']) {
-        const m = entry[type];
-        if (m) m.visible = visible;
+      for (const type of ['opaque', 'glass'] as const) {
+        const mesh = entry[type];
+        if (mesh) mesh.visible = visible;
       }
     }
   }
 
-  clear() {
+  clear(): void {
     for (const entry of this.chunks.values()) {
-      for (const type of ['opaque', 'glass']) {
+      for (const type of ['opaque', 'glass'] as const) {
         const mesh = entry[type];
         if (mesh) {
           this.group.remove(mesh);
@@ -225,63 +262,48 @@ export class VoxelWorld {
     this.supportTimer = 0;
   }
 
-  // ------------------------------------------------------------ distruzione
-
-  _removeAt(x, y, z, removed) {
-    if (y <= 0) return 0; // bedrock indistruttibile
+  private removeAt(x: number, y: number, z: number, removed: number[]): number {
+    if (y <= 0) return 0;
     if (!this.inBounds(x, y, z)) return 0;
     const i = this.idx(x, y, z);
-    const m = this.data[i];
-    if (m === MAT.AIR) return 0;
+    const material = this.data[i] ?? 0;
+    if (material === MAT.AIR) return 0;
 
     this.data[i] = 0;
     this.dirty.add(chunkKey(x >> 4, y >> 4, z >> 4));
-    removed.push(x, y, z, m);
+    removed.push(x, y, z, material);
     this.destroyedCount++;
     if (this.isTarget(x, y, z)) this.destroyedTarget++;
 
     const seeds = this.pendingSupport;
-    if (x > 0) {
-      const n = i - 1;
-      if (this.data[n]) seeds.add(n);
-    }
-    if (x < SX - 1) {
-      const n = i + 1;
-      if (this.data[n]) seeds.add(n);
-    }
-    if (z > 0) {
-      const n = i - SX;
-      if (this.data[n]) seeds.add(n);
-    }
-    if (z < SZ - 1) {
-      const n = i + SX;
-      if (this.data[n]) seeds.add(n);
-    }
-    if (y > 0) {
-      const n = i - PLANE;
-      if (this.data[n]) seeds.add(n);
-    }
-    if (y < SY - 1) {
-      const n = i + PLANE;
-      if (this.data[n]) seeds.add(n);
-    }
+    const neighbors: number[] = [];
+    if (x > 0) neighbors.push(i - 1);
+    if (x < GRID.sx - 1) neighbors.push(i + 1);
+    if (z > 0) neighbors.push(i - GRID.sx);
+    if (z < GRID.sz - 1) neighbors.push(i + GRID.sx);
+    if (y > 0) neighbors.push(i - PLANE);
+    if (y < GRID.sy - 1) neighbors.push(i + PLANE);
+    for (const n of neighbors) if (this.data[n]) seeds.add(n);
     return 1;
   }
 
-  destroySphere(center, radius, opts = {}) {
+  destroySphere(center: THREE.Vector3, radius: number, opts: RemoveOptions = {}): {
+    count: number;
+    targetCount: number;
+    removed: number[];
+  } {
     const vx = center.x / VS;
     const vy = center.y / VS;
     const vz = center.z / VS;
-    const R = radius / VS;
-    const R2 = R * R;
-    const x0 = Math.max(1, Math.floor(vx - R));
-    const x1 = Math.min(SX - 1, Math.ceil(vx + R));
-    const y0 = Math.max(1, Math.floor(vy - R));
-    const y1 = Math.min(SY - 1, Math.ceil(vy + R));
-    const z0 = Math.max(0, Math.floor(vz - R));
-    const z1 = Math.min(SZ - 1, Math.ceil(vz + R));
+    const r = radius / VS;
+    const x0 = Math.max(1, Math.floor(vx - r));
+    const x1 = Math.min(GRID.sx - 1, Math.ceil(vx + r));
+    const y0 = Math.max(1, Math.floor(vy - r));
+    const y1 = Math.min(GRID.sy - 1, Math.ceil(vy + r));
+    const z0 = Math.max(0, Math.floor(vz - r));
+    const z1 = Math.min(GRID.sz - 1, Math.ceil(vz + r));
 
-    const removed = [];
+    const removed: number[] = [];
     const before = this.destroyedTarget;
     let count = 0;
 
@@ -293,9 +315,9 @@ export class VoxelWorld {
           if (!this.data[this.idx(x, y, z)]) continue;
           const dx = x + 0.5 - vx;
           const d2 = dx * dx + dy * dy + dz * dz;
-          const edge = R * (1 + (hash3(x, y, z) - 0.5) * 0.32);
+          const edge = r * (1 + (hash3(x, y, z) - 0.5) * 0.32);
           if (d2 > edge * edge) continue;
-          count += this._removeAt(x, y, z, removed);
+          count += this.removeAt(x, y, z, removed);
         }
       }
     }
@@ -303,33 +325,37 @@ export class VoxelWorld {
     const targetCount = this.destroyedTarget - before;
     if (count > 0 && this.onDestroy) {
       this.onDestroy({
-        center: center.clone ? center.clone() : { ...center },
+        center: center.clone(),
         radius,
         removed,
         count,
         targetCount,
-        kind: opts.kind || 'hit',
+        kind: opts.kind ?? 'hit',
       });
     }
     return { count, targetCount, removed };
   }
 
-  destroyBox(min, max, opts = {}) {
+  destroyBox(min: THREE.Vector3, max: THREE.Vector3, opts: RemoveOptions = {}): {
+    count: number;
+    targetCount: number;
+    removed: number[];
+  } {
     const x0 = Math.max(1, Math.floor(min.x / VS));
     const y0 = Math.max(1, Math.floor(min.y / VS));
     const z0 = Math.max(0, Math.floor(min.z / VS));
-    const x1 = Math.min(SX - 1, Math.ceil(max.x / VS));
-    const y1 = Math.min(SY - 1, Math.ceil(max.y / VS));
-    const z1 = Math.min(SZ - 1, Math.ceil(max.z / VS));
+    const x1 = Math.min(GRID.sx - 1, Math.ceil(max.x / VS));
+    const y1 = Math.min(GRID.sy - 1, Math.ceil(max.y / VS));
+    const z1 = Math.min(GRID.sz - 1, Math.ceil(max.z / VS));
 
-    const removed = [];
+    const removed: number[] = [];
     const before = this.destroyedTarget;
     let count = 0;
     for (let y = y0; y <= y1; y++) {
       for (let z = z0; z <= z1; z++) {
         for (let x = x0; x <= x1; x++) {
           if (!this.data[this.idx(x, y, z)]) continue;
-          count += this._removeAt(x, y, z, removed);
+          count += this.removeAt(x, y, z, removed);
         }
       }
     }
@@ -345,47 +371,66 @@ export class VoxelWorld {
         removed,
         count,
         targetCount,
-        kind: opts.kind || 'plow',
+        kind: opts.kind ?? 'plow',
       });
     }
     return { count, targetCount, removed };
   }
 
-  // ------------------------------------------------------- supporti / crolli
-
-  /** Restituisce gli indici voxel (flat) dei componenti non collegati a terra. */
-  findFloatingVoxels() {
+  findFloatingVoxels(): number[] {
     this.stamp++;
     if (this.stamp >= 0xfffffffe) {
       this.visit.fill(0);
       this.stamp = 1;
     }
     const stamp = this.stamp;
-    const floating = [];
+    const floating: number[] = [];
 
     for (let i = 0; i < this.data.length; i++) {
       if (this.data[i] === 0 || this.visit[i] === stamp) continue;
-      const comp = [];
+      const comp: number[] = [];
       let supported = false;
       const stack = [i];
       let head = 0;
       while (head < stack.length) {
         const idx = stack[head++];
+        if (idx === undefined) break;
         if (this.visit[idx] === stamp) continue;
         this.visit[idx] = stamp;
         comp.push(idx);
         const y = Math.floor(idx / PLANE);
         if (y === 0) supported = true;
-        if (comp.length > 2000) { supported = true; break; }
+        if (comp.length > MAX_COMPONENT) {
+          supported = true;
+          break;
+        }
         const r = idx - y * PLANE;
-        const z = Math.floor(r / SX);
-        const x = r - z * SX;
-        if (x > 0) { const n = idx - 1; if (this.data[n] && this.visit[n] !== stamp) stack.push(n); }
-        if (x < SX - 1) { const n = idx + 1; if (this.data[n] && this.visit[n] !== stamp) stack.push(n); }
-        if (z > 0) { const n = idx - SX; if (this.data[n] && this.visit[n] !== stamp) stack.push(n); }
-        if (z < SZ - 1) { const n = idx + SX; if (this.data[n] && this.visit[n] !== stamp) stack.push(n); }
-        if (y > 0) { const n = idx - PLANE; if (this.data[n] && this.visit[n] !== stamp) stack.push(n); }
-        if (y < SY - 1) { const n = idx + PLANE; if (this.data[n] && this.visit[n] !== stamp) stack.push(n); }
+        const z = Math.floor(r / GRID.sx);
+        const x = r - z * GRID.sx;
+        if (x > 0) {
+          const n = idx - 1;
+          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
+        }
+        if (x < GRID.sx - 1) {
+          const n = idx + 1;
+          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
+        }
+        if (z > 0) {
+          const n = idx - GRID.sx;
+          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
+        }
+        if (z < GRID.sz - 1) {
+          const n = idx + GRID.sx;
+          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
+        }
+        if (y > 0) {
+          const n = idx - PLANE;
+          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
+        }
+        if (y < GRID.sy - 1) {
+          const n = idx + PLANE;
+          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
+        }
       }
       if (!supported) {
         for (const v of comp) floating.push(v);
@@ -395,7 +440,7 @@ export class VoxelWorld {
     return floating;
   }
 
-  processSupport() {
+  processSupport(): void {
     if (this.pendingSupport.size === 0) return;
     const seeds = Array.from(this.pendingSupport);
     this.pendingSupport.clear();
@@ -406,19 +451,19 @@ export class VoxelWorld {
       this.stamp = 1;
     }
     const stamp = this.stamp;
-    const unsupported = [];
+    const unsupported: number[][] = [];
 
-    for (let s = 0; s < seeds.length; s++) {
-      const start = seeds[s];
+    for (const start of seeds) {
       if (this.data[start] === 0 || this.visit[start] === stamp) continue;
 
-      const comp = [];
+      const comp: number[] = [];
       let supported = false;
       const stack = [start];
       let head = 0;
 
       while (head < stack.length) {
         const i = stack[head++];
+        if (i === undefined) break;
         if (this.visit[i] === stamp) continue;
         this.visit[i] = stamp;
         comp.push(i);
@@ -431,69 +476,52 @@ export class VoxelWorld {
         }
 
         const r = i - y * PLANE;
-        const z = Math.floor(r / SX);
-        const x = r - z * SX;
+        const z = Math.floor(r / GRID.sx);
+        const x = r - z * GRID.sx;
 
-        if (x > 0) {
-          const n = i - 1;
-          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
-        }
-        if (x < SX - 1) {
-          const n = i + 1;
-          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
-        }
-        if (z > 0) {
-          const n = i - SX;
-          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
-        }
-        if (z < SZ - 1) {
-          const n = i + SX;
-          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
-        }
-        if (y > 0) {
-          const n = i - PLANE;
-          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
-        }
-        if (y < SY - 1) {
-          const n = i + PLANE;
-          if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
-        }
+        const neighbors: number[] = [];
+        if (x > 0) neighbors.push(i - 1);
+        if (x < GRID.sx - 1) neighbors.push(i + 1);
+        if (z > 0) neighbors.push(i - GRID.sx);
+        if (z < GRID.sz - 1) neighbors.push(i + GRID.sx);
+        if (y > 0) neighbors.push(i - PLANE);
+        if (y < GRID.sy - 1) neighbors.push(i + PLANE);
+        for (const n of neighbors) if (this.data[n] && this.visit[n] !== stamp) stack.push(n);
       }
 
       if (!supported) unsupported.push(comp);
     }
 
-    if (unsupported.length) {
-      for (const comp of unsupported) this.collapse(comp);
-    }
+    for (const comp of unsupported) this.collapse(comp);
   }
 
-  collapse(comp) {
-    const removed = [];
-    const seedSet = new Set();
+  private collapse(comp: number[]): void {
+    const removed: number[] = [];
+    const seedSet = new Set<number>();
 
-    for (let k = 0; k < comp.length; k++) {
-      const i = comp[k];
-      const m = this.data[i];
-      if (!m) continue;
+    for (const i of comp) {
+      const material = this.data[i] ?? 0;
+      if (!material) continue;
 
       const y = Math.floor(i / PLANE);
       const r = i - y * PLANE;
-      const z = Math.floor(r / SX);
-      const x = r - z * SX;
+      const z = Math.floor(r / GRID.sx);
+      const x = r - z * GRID.sx;
 
       this.data[i] = 0;
       this.dirty.add(chunkKey(x >> 4, y >> 4, z >> 4));
-      removed.push(x, y, z, m);
+      removed.push(x, y, z, material);
       this.destroyedCount++;
       if (this.isTarget(x, y, z)) this.destroyedTarget++;
 
-      if (x > 0) { const n = i - 1; if (this.data[n]) seedSet.add(n); }
-      if (x < SX - 1) { const n = i + 1; if (this.data[n]) seedSet.add(n); }
-      if (z > 0) { const n = i - SX; if (this.data[n]) seedSet.add(n); }
-      if (z < SZ - 1) { const n = i + SX; if (this.data[n]) seedSet.add(n); }
-      if (y > 0) { const n = i - PLANE; if (this.data[n]) seedSet.add(n); }
-      if (y < SY - 1) { const n = i + PLANE; if (this.data[n]) seedSet.add(n); }
+      const neighbors: number[] = [];
+      if (x > 0) neighbors.push(i - 1);
+      if (x < GRID.sx - 1) neighbors.push(i + 1);
+      if (z > 0) neighbors.push(i - GRID.sx);
+      if (z < GRID.sz - 1) neighbors.push(i + GRID.sx);
+      if (y > 0) neighbors.push(i - PLANE);
+      if (y < GRID.sy - 1) neighbors.push(i + PLANE);
+      for (const n of neighbors) if (this.data[n]) seedSet.add(n);
     }
 
     for (const i of seedSet) this.pendingSupport.add(i);
@@ -503,9 +531,7 @@ export class VoxelWorld {
     }
   }
 
-  // ------------------------------------------------------------------ query
-
-  update(dt) {
+  update(dt: number): void {
     this.supportTimer += dt;
     if (this.pendingSupport.size > 0 && this.supportTimer >= 0.12) {
       this.supportTimer = 0;
@@ -517,6 +543,7 @@ export class VoxelWorld {
       let rebuilt = 0;
       while (this.dirty.size > 0) {
         const key = this.dirty.values().next().value;
+        if (key === undefined) break;
         this.dirty.delete(key);
         this.rebuildChunk(key);
         rebuilt++;
@@ -526,7 +553,7 @@ export class VoxelWorld {
     }
   }
 
-  raycast(origin, dir, maxDist = 8) {
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist = 8): RaycastHit {
     const maxT = maxDist / VS;
     const ox = origin.x / VS;
     const oy = origin.y / VS;
@@ -538,11 +565,15 @@ export class VoxelWorld {
 
     if (!this.inBounds(x, y, z)) return { hit: false };
 
-    if (this.data[this.idx(x, y, z)] !== 0) {
+    if ((this.data[this.idx(x, y, z)] ?? 0) !== 0) {
       return {
         hit: true,
-        x, y, z,
-        nx: 0, ny: 1, nz: 0,
+        x,
+        y,
+        z,
+        nx: 0,
+        ny: 1,
+        nz: 0,
         dist: 0,
         point: new THREE.Vector3(origin.x, origin.y, origin.z),
       };
@@ -561,10 +592,10 @@ export class VoxelWorld {
     let tMaxY = dy !== 0 ? (stepY > 0 ? y + 1 - oy : oy - y) / Math.abs(dy) : Infinity;
     let tMaxZ = dz !== 0 ? (stepZ > 0 ? z + 1 - oz : oz - z) / Math.abs(dz) : Infinity;
 
-    let t = 0;
-    let nx = 0;
-    let ny = 0;
-    let nz = 0;
+    let t: number;
+    let nx: number;
+    let ny: number;
+    let nz: number;
 
     for (let i = 0; i < 2048; i++) {
       if (tMaxX < tMaxY && tMaxX < tMaxZ) {
@@ -591,13 +622,17 @@ export class VoxelWorld {
       }
 
       if (t > maxT) break;
-      if (x < 0 || x >= SX || y < 0 || y >= SY || z < 0 || z >= SZ) break;
+      if (x < 0 || x >= GRID.sx || y < 0 || y >= GRID.sy || z < 0 || z >= GRID.sz) break;
 
-      if (this.data[this.idx(x, y, z)] !== 0) {
+      if ((this.data[this.idx(x, y, z)] ?? 0) !== 0) {
         return {
           hit: true,
-          x, y, z,
-          nx, ny, nz,
+          x,
+          y,
+          z,
+          nx,
+          ny,
+          nz,
           dist: t * VS,
           point: new THREE.Vector3(
             origin.x + dx * t * VS,
@@ -611,35 +646,35 @@ export class VoxelWorld {
     return { hit: false };
   }
 
-  surfaceTop(x, z, fromY = SY * VS) {
+  surfaceTop(x: number, z: number, fromY = SY * VS): number {
     const vx = Math.floor(x / VS);
     const vz = Math.floor(z / VS);
     if (vx < 0 || vx >= SX || vz < 0 || vz >= SZ) return 0;
     let y = Math.min(SY - 1, Math.floor(fromY / VS));
     for (; y >= 0; y--) {
-      if (this.data[this.idx(vx, y, vz)] !== 0) return (y + 1) * VS;
+      if ((this.data[this.idx(vx, y, vz)] ?? 0) !== 0) return (y + 1) * VS;
     }
     return 0;
   }
 
-  materialAt(x, z, fromY = SY * VS) {
+  materialAt(x: number, z: number, fromY = SY * VS): number {
     const vx = Math.floor(x / VS);
     const vz = Math.floor(z / VS);
     if (vx < 0 || vx >= SX || vz < 0 || vz >= SZ) return MAT.STONE;
     let y = Math.min(SY - 1, Math.floor(fromY / VS));
     for (; y >= 0; y--) {
-      const m = this.data[this.idx(vx, y, vz)];
+      const m = this.data[this.idx(vx, y, vz)] ?? 0;
       if (m !== 0) return m;
     }
     return MAT.STONE;
   }
 
-  countTargets() {
+  countTargets(): number {
     let total = 0;
     for (let y = GY; y < SY; y++) {
       for (let z = TARGET.z0; z <= TARGET.z1; z++) {
         for (let x = TARGET.x0; x <= TARGET.x1; x++) {
-          if (this.data[this.idx(x, y, z)] !== 0) total++;
+          if ((this.data[this.idx(x, y, z)] ?? 0) !== 0) total++;
         }
       }
     }
@@ -649,7 +684,7 @@ export class VoxelWorld {
     return total;
   }
 
-  get percent() {
+  get percent(): number {
     if (this.targetTotal <= 0) return 0;
     return Math.min(100, (this.destroyedTarget / this.targetTotal) * 100);
   }

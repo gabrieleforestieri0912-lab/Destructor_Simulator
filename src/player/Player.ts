@@ -1,11 +1,61 @@
 import * as THREE from 'three';
-import { VS, SPAWN, SY } from '../world/constants.js';
+import { GRID, SPAWN, SY, VS } from '../world/constants';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const lerp = (a, b, t) => a + (b - a) * t;
+export interface PlayerWorld {
+  solid(x: number, y: number, z: number): boolean;
+  get(x: number, y: number, z: number): number;
+  materialAt(x: number, z: number, fromY?: number): number;
+  surfaceTop(x: number, z: number, fromY?: number): number;
+}
+
+export interface PlayerRay {
+  origin: THREE.Vector3;
+  dir: THREE.Vector3;
+}
+
+const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 export class Player {
-  constructor(camera, world) {
+  readonly camera: THREE.PerspectiveCamera;
+  readonly world: PlayerWorld;
+
+  readonly pos: THREE.Vector3;
+  readonly vel: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+
+  height: number;
+  radius: number;
+  maxHp: number;
+  hp: number;
+  eye: number;
+  speed: number;
+  sprintSpeed: number;
+  flySpeed: number;
+  jumpVel: number;
+  gravity: number;
+
+  onGround: boolean;
+  wasOnGround: boolean;
+  flying: boolean;
+  inVehicle: boolean;
+  crouch: boolean;
+  readonly keys: Set<string>;
+  lookSens: number;
+
+  cameraY: number;
+  bobTime: number;
+  bob: number;
+  shake: number;
+  landDip: number;
+  roll: number;
+  fovTarget: number;
+
+  stepDist: number;
+  onFootstep: ((material: number) => void) | null;
+
+  constructor(camera: THREE.PerspectiveCamera, world: PlayerWorld) {
     this.camera = camera;
     this.world = world;
 
@@ -30,7 +80,7 @@ export class Player {
     this.flying = false;
     this.inVehicle = false;
     this.crouch = false;
-    this.keys = new Set();
+    this.keys = new Set<string>();
     this.lookSens = 0.0022;
 
     this.cameraY = this.pos.y + this.eye;
@@ -49,7 +99,7 @@ export class Player {
     this.camera.updateProjectionMatrix();
   }
 
-  teleport(x, y, z, yaw = this.yaw) {
+  teleport(x: number, y: number, z: number, yaw: number = this.yaw): void {
     this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
     this.yaw = yaw;
@@ -58,25 +108,25 @@ export class Player {
     this.onGround = false;
   }
 
-  addShake(amount) {
+  addShake(amount: number): void {
     this.shake = Math.min(1.6, this.shake + amount);
   }
 
-  takeDamage(amount) {
+  takeDamage(amount: number): number {
     this.hp = Math.max(0, this.hp - amount);
     return this.hp;
   }
 
-  heal(amount) {
+  heal(amount: number): number {
     this.hp = Math.min(this.maxHp, this.hp + amount);
     return this.hp;
   }
 
-  isDead() {
+  isDead(): boolean {
     return this.hp <= 0;
   }
 
-  look(dx, dy) {
+  look(dx: number, dy: number): void {
     if (this.inVehicle) {
       this.pitch = clamp(this.pitch - dy * this.lookSens, -1.15, 1.15);
       return;
@@ -86,13 +136,13 @@ export class Player {
     this.pitch = clamp(this.pitch, -1.5, 1.5);
   }
 
-  toggleFly() {
+  toggleFly(): boolean {
     this.flying = !this.flying;
     this.vel.y = 0;
     return this.flying;
   }
 
-  collidesAt(px, py, pz) {
+  collidesAt(px: number, py: number, pz: number): boolean {
     const r = this.radius;
     const x0 = Math.floor((px - r) / VS);
     const x1 = Math.floor((px + r) / VS);
@@ -110,7 +160,9 @@ export class Player {
     return false;
   }
 
-  update(dt, input) {
+  update(dt: number, input?: Set<string>): void {
+    // input è conservato solo per compatibilità di firma: lo stato dei tasti è this.keys.
+    void input;
     if (this.inVehicle) return;
 
     const k = this.keys;
@@ -249,14 +301,13 @@ export class Player {
     }
 
     // muri invisibili ai bordi del mondo
-    const limit = 128 * VS - 0.5;
-    this.pos.x = Math.max(0.5, Math.min(limit, this.pos.x));
-    this.pos.z = Math.max(0.5, Math.min(limit, this.pos.z));
+    this.pos.x = Math.max(0.5, Math.min(GRID.sx * VS - 0.5, this.pos.x));
+    this.pos.z = Math.max(0.5, Math.min(GRID.sz * VS - 0.5, this.pos.z));
 
     this.updateCamera(dt, false);
   }
 
-  updateCamera(dt, flying) {
+  updateCamera(dt: number, flying: boolean): void {
     const hspeed = Math.hypot(this.vel.x, this.vel.z);
     const moveFactor = clamp(hspeed / this.sprintSpeed, 0, 1);
 
@@ -295,7 +346,7 @@ export class Player {
     }
   }
 
-  getRay() {
+  getRay(): PlayerRay {
     const origin = new THREE.Vector3();
     const dir = new THREE.Vector3();
     this.camera.getWorldPosition(origin);

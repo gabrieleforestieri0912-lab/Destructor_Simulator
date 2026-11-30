@@ -7,30 +7,164 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import { VoxelWorld } from '../world/VoxelWorld.js';
-import { generateWorld } from '../world/worldgen.js';
-import { Player } from '../player/Player.js';
+import { VoxelWorld, type DestroyEvent, type CollapseEvent, type RaycastHit } from '../world/VoxelWorld';
+import { generateWorld } from '../world/worldgen';
+import { Player } from '../player/Player';
 // Bulldozer rimosso per richiesta utente
-import { ParticleSystem } from '../fx/Particles.js';
-import { DebrisSystem } from '../fx/Debris.js';
-import { AudioEngine } from '../fx/AudioEngine.js';
-import { HUD } from '../ui/HUD.js';
-import { MAT, MAT_PROPS, soundOf } from '../world/materials.js';
-import { SPAWN, VS, SY } from '../world/constants.js';
+import { ParticleSystem } from '../fx/Particles';
+import { DebrisSystem } from '../fx/Debris';
+import { AudioEngine } from '../fx/AudioEngine';
+import { HUD } from '../ui/HUD';
+import { requireElement } from '../ui/requireElement';
+import { MAT, MAT_PROPS, soundOf, type MaterialSound } from '../world/materials';
+import { GRID, GROUND_LEVEL, SPAWN, VS, SY } from '../world/constants';
+
+type GameState = 'menu' | 'playing' | 'paused' | 'loading';
+type CameraMode = 'first' | 'third' | 'front';
+
+interface SimConfig {
+  quality: string;
+  gravity: number;
+  radius: number;
+  collapses: boolean;
+  drops: boolean;
+}
+
+interface BuildUndo {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface DropEntry {
+  mesh: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>;
+  shadow: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  matId: number;
+  bob: number;
+  life: number;
+  velY: number;
+  grounded: boolean;
+  restY: number;
+}
+
+interface Flash {
+  light: THREE.PointLight;
+  t: number;
+  life: number;
+  base: number;
+}
+
+interface Shockwave {
+  mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  t: number;
+  life: number;
+  radius: number;
+}
+
+interface SceneSetup {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  sky: Sky;
+  skyUniforms: THREE.ShaderMaterial['uniforms'];
+  sunLight: THREE.DirectionalLight;
+  hemiLight: THREE.HemisphereLight;
+  stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  moon: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  sunDir: THREE.Vector3;
+}
+
+interface PostSetup {
+  composer: EffectComposer;
+  bloom: UnrealBloomPass;
+  smaa: SMAAPass;
+}
+
+function setUniform(uniforms: THREE.ShaderMaterial['uniforms'], name: string, value: number): void {
+  const uniform = uniforms[name];
+  if (uniform !== undefined) uniform.value = value;
+}
+
+function copyVectorUniform(
+  uniforms: THREE.ShaderMaterial['uniforms'],
+  name: string,
+  value: THREE.Vector3,
+): void {
+  const uniform = uniforms[name];
+  if (uniform !== undefined && uniform.value instanceof THREE.Vector3) uniform.value.copy(value);
+}
+
+function isSaveFile(value: unknown): value is { data: unknown } {
+  return typeof value === 'object' && value !== null && 'data' in value;
+}
 
 export class Game {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly composer: EffectComposer;
+  readonly bloom: UnrealBloomPass;
+  private readonly smaa: SMAAPass;
+  readonly sky: Sky;
+  private readonly skyUniforms: THREE.ShaderMaterial['uniforms'];
+  private readonly sunLight: THREE.DirectionalLight;
+  private readonly hemiLight: THREE.HemisphereLight;
+  private readonly stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  private readonly moon: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  readonly sunDir: THREE.Vector3;
+  private readonly world: VoxelWorld;
+  private readonly hud: HUD;
+  private readonly audio: AudioEngine;
+  private readonly fx: ParticleSystem;
+  private readonly debris: DebrisSystem;
+  private readonly player: Player;
+  private readonly hand: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+  private readonly blockHighlight: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>;
+  private readonly dropGeo: THREE.BoxGeometry;
+  private readonly dropShadowGeo: THREE.CircleGeometry;
+  private readonly drops: DropEntry[];
+  private readonly inventory: Map<number, number>;
+  private readonly inventoryItems: readonly number[];
+  private selectedSlot: number;
+  private buildUndo: BuildUndo[];
+  private readonly breakProgress: Map<string, number>;
+  private lastBreakKey: string | null;
+  private handSwing: number;
+  private state: GameState;
+  private config: SimConfig | null;
+  private simName: string;
+  private cameraMode: CameraMode;
+  private structuralView: boolean;
+  private readonly structuralMarkers: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>[];
+  private structuralTimer: number;
+  private dayTime: number;
+  private readonly flashes: Flash[];
+  private readonly shockwaves: Shockwave[];
+  private readonly milestones: Set<number>;
+  private score: number;
+  private resetArmed: boolean;
+  private resetTimer: number | null;
+  private renderRadius: number;
+  private fpsTime: number;
+  private fpsFrames: number;
+  private hudTime: number;
+  private promptText: string;
+  private readonly clock: THREE.Clock;
+  private _lockRetry: number;
+  private _lockFailed: boolean;
+
   constructor() {
-    this.canvas = document.getElementById('scene');
+    this.canvas = requireElement<HTMLCanvasElement>('scene');
     this.state = 'menu';
     this.clock = new THREE.Clock();
     this.score = 0;
-    this.milestones = new Set();
+    this.milestones = new Set<number>();
     this.flashes = [];
     this.shockwaves = [];
     this.resetArmed = false;
     this.resetTimer = null;
     this.buildUndo = [];
-    this.breakProgress = new Map();
+    this.breakProgress = new Map<string, number>();
     this.lastBreakKey = null;
     this.handSwing = 0;
     this.inventoryItems = [1, 2, 3, 7, 11, 4, 5, 14];
@@ -42,16 +176,31 @@ export class Game {
     this.drops = [];
     this.dropGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
     this.dropShadowGeo = new THREE.CircleGeometry(0.11, 12);
-    this.inventory = new Map();
-    this.dropTimer = 0;
+    this.inventory = new Map<number, number>();
+    this.config = null;
+    this.simName = 'Simulazione';
     this.fpsTime = 0;
     this.fpsFrames = 0;
     this.hudTime = 0;
     this.promptText = '';
+    this._lockRetry = 0;
+    this._lockFailed = false;
 
-    this.setupRenderer();
-    this.setupScene();
-    this.setupPost();
+    this.renderer = this.setupRenderer();
+    const sceneParts = this.setupScene();
+    this.scene = sceneParts.scene;
+    this.camera = sceneParts.camera;
+    this.sky = sceneParts.sky;
+    this.skyUniforms = sceneParts.skyUniforms;
+    this.sunLight = sceneParts.sunLight;
+    this.hemiLight = sceneParts.hemiLight;
+    this.stars = sceneParts.stars;
+    this.moon = sceneParts.moon;
+    this.sunDir = sceneParts.sunDir;
+    const post = this.setupPost();
+    this.composer = post.composer;
+    this.bloom = post.bloom;
+    this.smaa = post.smaa;
 
     this.hud = new HUD();
     this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
@@ -60,7 +209,7 @@ export class Game {
     this.world = new VoxelWorld(this.scene, this.renderer);
     this.renderRadius = 4;
 
-    // terreno rimosso: solo il mondo voxel (128x128) resta, sotto è vuoto (scavabile)
+    // terreno rimosso: solo il mondo voxel resta, sotto è vuoto (scavabile)
     this.fx = new ParticleSystem(this.scene);
     this.fx.setPixelRatio(this.renderer.getPixelRatio());
     this.debris = new DebrisSystem(this.scene, this.world);
@@ -103,52 +252,51 @@ export class Game {
 
   // ------------------------------------------------------------- rendering
 
-  setupRenderer() {
-    this.renderer = new THREE.WebGLRenderer({
+  setupRenderer(): THREE.WebGLRenderer {
+    const renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.96;
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.96;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    return renderer;
   }
 
-  setupScene() {
-    this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xa9c1d8);
-    this.scene.fog = new THREE.Fog(0xc4d4e2, 42, 120);
+  setupScene(): SceneSetup {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xa9c1d8);
+    scene.fog = new THREE.Fog(0xc4d4e2, 42, 120);
 
-    this.camera = new THREE.PerspectiveCamera(
+    const camera = new THREE.PerspectiveCamera(
       74,
       window.innerWidth / window.innerHeight,
       0.05,
       500,
     );
-    this.scene.add(this.camera);
+    scene.add(camera);
 
     // cielo fisico
     const sky = new Sky();
     sky.scale.setScalar(450);
-    this.sky = sky;
-    this.skyUniforms = sky.material.uniforms;
-    const u = sky.material.uniforms;
-    u.turbidity.value = 3.6;
-    u.rayleigh.value = 1.15;
-    u.mieCoefficient.value = 0.0025;
-    u.mieDirectionalG.value = 0.78;
+    const skyUniforms = sky.material.uniforms;
+    setUniform(skyUniforms, 'turbidity', 3.6);
+    setUniform(skyUniforms, 'rayleigh', 1.15);
+    setUniform(skyUniforms, 'mieCoefficient', 0.0025);
+    setUniform(skyUniforms, 'mieDirectionalG', 0.78);
 
     const sun = new THREE.Vector3();
     const phi = THREE.MathUtils.degToRad(90 - 43);
     const theta = THREE.MathUtils.degToRad(38);
     sun.setFromSphericalCoords(1, phi, theta);
-    u.sunPosition.value.copy(sun);
-    this.sunDir = sun.clone();
-    this.scene.add(sky);
+    copyVectorUniform(skyUniforms, 'sunPosition', sun);
+    const sunDir = sun.clone();
+    scene.add(sky);
 
     // sole
     const dir = new THREE.DirectionalLight(0xfff0da, 2.9);
@@ -164,24 +312,22 @@ export class Game {
     dir.shadow.camera.far = 160;
     dir.shadow.bias = -0.0006;
     dir.shadow.normalBias = 0.035;
-    this.scene.add(dir);
-    this.scene.add(dir.target);
-    this.sunLight = dir;
+    scene.add(dir);
+    scene.add(dir.target);
 
     const hemi = new THREE.HemisphereLight(0xa8c8e8, 0x5b5346, 0.6);
-    this.hemiLight = hemi;
-    this.scene.add(hemi);
+    scene.add(hemi);
 
     // stelle (visibili di notte)
     const starGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(1500 * 3);
     for (let i = 0; i < 1500; i++) {
       const r = 400;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      starPos[i * 3 + 1] = Math.abs(r * Math.cos(phi)); // upper hemisphere
-      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      const starTheta = Math.random() * Math.PI * 2;
+      const starPhi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(starPhi) * Math.cos(starTheta);
+      starPos[i * 3 + 1] = Math.abs(r * Math.cos(starPhi)); // upper hemisphere
+      starPos[i * 3 + 2] = r * Math.sin(starPhi) * Math.sin(starTheta);
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const starMat = new THREE.PointsMaterial({
@@ -192,18 +338,18 @@ export class Game {
       sizeAttenuation: false,
       depthWrite: false,
     });
-    this.stars = new THREE.Points(starGeo, starMat);
-    this.scene.add(this.stars);
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
 
     // luna
     const moonGeo = new THREE.SphereGeometry(6, 24, 16);
     const moonMat = new THREE.MeshBasicMaterial({ color: 0xe8e8d0 });
-    this.moon = new THREE.Mesh(moonGeo, moonMat);
-    this.moon.visible = false;
-    this.scene.add(this.moon);
+    const moon = new THREE.Mesh(moonGeo, moonMat);
+    moon.visible = false;
+    scene.add(moon);
 
     // luci interne
-    const lampPositions = [
+    const lampPositions: readonly (readonly [number, number, number])[] = [
       [12.6, 5.35, 16.0],
       [19.0, 5.35, 13.6],
       [19.0, 5.35, 18.4],
@@ -213,38 +359,42 @@ export class Game {
       [16.0, 8.75, 18.4],
     ];
     for (const [x, y, z] of lampPositions) {
-      const l = new THREE.PointLight(0xffd9a8, 5.5, 8.5, 2);
-      l.position.set(x, y, z);
-      this.scene.add(l);
+      const lamp = new THREE.PointLight(0xffd9a8, 5.5, 8.5, 2);
+      lamp.position.set(x, y, z);
+      scene.add(lamp);
     }
 
     // environment per riflessi PBR
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envScene = new RoomEnvironment();
-    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-    this.scene.environmentIntensity = 0.32;
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    scene.environmentIntensity = 0.32;
     pmrem.dispose();
+
+    return { scene, camera, sky, skyUniforms, sunLight: dir, hemiLight: hemi, stars, moon, sunDir };
   }
 
-  setupPost() {
+  setupPost(): PostSetup {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.composer = new EffectComposer(this.renderer);
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    this.composer.setSize(w, h);
+    const composer = new EffectComposer(this.renderer);
+    composer.setPixelRatio(this.renderer.getPixelRatio());
+    composer.setSize(w, h);
 
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    composer.addPass(new RenderPass(this.scene, this.camera));
 
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.5, 0.92);
-    this.composer.addPass(this.bloom);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.5, 0.92);
+    composer.addPass(bloom);
 
-    this.composer.addPass(new OutputPass());
+    composer.addPass(new OutputPass());
 
-    this.smaa = new SMAAPass(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
-    this.composer.addPass(this.smaa);
+    const smaa = new SMAAPass();
+    smaa.setSize(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
+    composer.addPass(smaa);
+    return { composer, bloom, smaa };
   }
 
-  onResize() {
+  onResize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
     const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -254,19 +404,18 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
-    if (this.smaa) this.smaa.setSize(w * ratio, h * ratio);
+    this.smaa.setSize(w * ratio, h * ratio);
     this.fx.setPixelRatio(ratio);
   }
 
   // --------------------------------------------------------------- mondo
 
-  generate(seed) {
+  generate(seed: number): void {
     generateWorld(this.world, seed);
     this.player.teleport(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.yaw);
     this.player.updateCamera(0.016, false);
     this.score = 0;
     this.player.hp = this.player.maxHp;
-    this.hud.setHealth(this.player.hp, this.player.maxHp);
     this.milestones.clear();
     this.debris.clear();
     this.fx.clear();
@@ -281,18 +430,18 @@ export class Game {
     }
     this.drops.length = 0;
     this.inventory.clear();
-    this.hud.setInventory(this.inventory);
+    this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
     // bulldozer rimosso
     this.clearStructuralMarkers();
     this.clearEffects();
     this.hud.setStats(0, 0, 0);
   }
 
-  handleDestroy(ev) {
+  handleDestroy(ev: DestroyEvent): void {
     if (!ev.count) return;
     this.score += ev.count * 10;
 
-    const mat = ev.removed.length >= 4 ? ev.removed[3] : MAT.CONCRETE;
+    const mat = ev.removed[3] ?? MAT.CONCRETE;
 
     this.debris.spawnVoxels(ev.removed, {
       center: ev.kind === 'explosion' ? ev.center : null,
@@ -301,15 +450,15 @@ export class Game {
     });
 
     // drop materiali (1 su 8 voxel, max 60 in campo)
-    if ((!this.config || this.config.drops !== false) && ev.removed && ev.removed.length > 0) {
+    if ((!this.config || this.config.drops !== false) && ev.removed.length > 0) {
       const step = Math.max(1, Math.floor(ev.removed.length / 4 / 8));
       for (let k = 0; k < ev.removed.length; k += 4 * step) {
         if (this.drops.length >= 60) break;
-        const vx = ev.removed[k];
-        const vy = ev.removed[k + 1];
-        const vz = ev.removed[k + 2];
-        const matId = ev.removed[k + 3];
-        const p = MAT_PROPS[matId] || null;
+        const vx = ev.removed[k] ?? 0;
+        const vy = ev.removed[k + 1] ?? 0;
+        const vz = ev.removed[k + 2] ?? 0;
+        const matId = ev.removed[k + 3] ?? MAT.AIR;
+        const p = MAT_PROPS[matId] ?? null;
         const color = p ? p.color : 0xaaaaaa;
         const mesh = new THREE.Mesh(
           this.dropGeo,
@@ -376,7 +525,7 @@ export class Game {
     this.checkMilestones();
   }
 
-  handleCollapse(ev) {
+  handleCollapse(ev: CollapseEvent): void {
     if (!ev.count) return;
     if (this.config && this.config.collapses === false) return;
     this.score += ev.count * 18;
@@ -386,9 +535,9 @@ export class Game {
     let sy = 0;
     let sz = 0;
     for (let k = 0; k < ev.removed.length; k += 4) {
-      sx += ev.removed[k];
-      sy += ev.removed[k + 1];
-      sz += ev.removed[k + 2];
+      sx += ev.removed[k] ?? 0;
+      sy += ev.removed[k + 1] ?? 0;
+      sz += ev.removed[k + 2] ?? 0;
     }
     const pos = new THREE.Vector3(
       (sx / n + 0.5) * VS,
@@ -413,15 +562,16 @@ export class Game {
     this.checkMilestones();
   }
 
-  impact(hit, strength = 1, kind = 'hammer', mat) {
-    if (!hit || !hit.hit) return;
+  impact(hit: RaycastHit, strength = 1, kind: 'hammer' | 'laser' = 'hammer', mat?: number): void {
+    if (!hit.hit) return;
     const m = mat ?? this.world.get(hit.x, hit.y, hit.z) ?? MAT.CONCRETE;
     const p = new THREE.Vector3(
       hit.point.x + hit.nx * 0.06,
       hit.point.y + hit.ny * 0.06,
       hit.point.z + hit.nz * 0.06,
     );
-    this.audio.impact(soundOf(m), hit.point, strength);
+    const sound: MaterialSound = soundOf(m);
+    this.audio.impact(sound, hit.point, strength);
     this.fx.dust(p, kind === 'laser' ? 2 : 4, {
       color: 0xc6b9a4,
       spread: 0.25,
@@ -435,7 +585,7 @@ export class Game {
     if (kind === 'laser') this.fx.sparks(p, 3, 1.5);
   }
 
-  explode(pos, radius = 2.3, source = 'grenade') {
+  explode(pos: THREE.Vector3, radius = 2.3): number {
     const count = this.world.destroySphere(pos, radius, { kind: 'explosion' }).count;
 
     this.fx.explosion(pos, radius);
@@ -450,11 +600,9 @@ export class Game {
       const damage = Math.min(80, 12 * op);
       if (damage > 1) {
         const hp = this.player.takeDamage(damage);
-        this.hud.setHealth(hp, this.player.maxHp);
         if (hp <= 0) {
           this.player.teleport(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.yaw);
           this.player.hp = this.player.maxHp;
-          this.hud.setHealth(this.player.hp, this.player.maxHp);
           this.hud.toast('SEI STATO UCCISO — RINASCI', 2500);
         } else if (damage > 8) {
           this.hud.toast('-' + Math.round(damage) + ' HP', 900);
@@ -487,7 +635,7 @@ export class Game {
     return count;
   }
 
-  checkMilestones() {
+  checkMilestones(): void {
     const p = this.world.percent;
     for (const m of [25, 50, 75, 90, 100]) {
       if (p >= m && !this.milestones.has(m)) {
@@ -502,7 +650,7 @@ export class Game {
     }
   }
 
-  clearEffects() {
+  clearEffects(): void {
     for (const f of this.flashes) this.scene.remove(f.light);
     this.flashes.length = 0;
     for (const s of this.shockwaves) {
@@ -513,9 +661,10 @@ export class Game {
     this.shockwaves.length = 0;
   }
 
-  updateEffects(dt) {
+  updateEffects(dt: number): void {
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const f = this.flashes[i];
+      if (f === undefined) continue;
       f.t += dt;
       f.light.intensity = f.base * Math.max(0, 1 - f.t / f.life);
       if (f.t >= f.life) {
@@ -526,6 +675,7 @@ export class Game {
 
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const s = this.shockwaves[i];
+      if (s === undefined) continue;
       s.t += dt;
       const k = s.t / s.life;
       s.mesh.scale.setScalar(0.2 + k * s.radius * 1.8);
@@ -541,58 +691,58 @@ export class Game {
 
   // ---------------------------------------------------------------- input
 
-  setupInput() {
+  setupInput(): void {
     window.addEventListener('resize', () => this.onResize());
 
-    const gravitySlider = document.getElementById('cfg-gravity');
-    const gravityVal = document.getElementById('cfg-gravity-val');
-    if (gravitySlider && gravityVal) {
-      gravitySlider.addEventListener('input', () => { gravityVal.textContent = gravitySlider.value; });
-    }
-    const radiusSlider = document.getElementById('cfg-radius');
-    const radiusVal = document.getElementById('cfg-radius-val');
-    if (radiusSlider && radiusVal) {
-      radiusSlider.addEventListener('input', () => { radiusVal.textContent = radiusSlider.value; });
-    }
+    const gravitySlider = requireElement<HTMLInputElement>('cfg-gravity');
+    const gravityVal = requireElement<HTMLElement>('cfg-gravity-val');
+    gravitySlider.addEventListener('input', () => { gravityVal.textContent = gravitySlider.value; });
 
-    const btnCreate = document.getElementById('btn-create');
-    if (btnCreate) btnCreate.addEventListener('click', () => {
-      document.getElementById('config-panel').classList.remove('hidden');
+    const radiusSlider = requireElement<HTMLInputElement>('cfg-radius');
+    const radiusVal = requireElement<HTMLElement>('cfg-radius-val');
+    radiusSlider.addEventListener('input', () => { radiusVal.textContent = radiusSlider.value; });
+
+    const btnCreate = requireElement<HTMLButtonElement>('btn-create');
+    const configPanel = requireElement<HTMLElement>('config-panel');
+    btnCreate.addEventListener('click', () => {
+      configPanel.classList.remove('hidden');
       btnCreate.classList.add('hidden');
     });
-    document.getElementById('btn-start').addEventListener('click', () => {
+
+    const btnStart = requireElement<HTMLButtonElement>('btn-start');
+    btnStart.addEventListener('click', () => {
       // leggi configurazione
-      const name = (document.getElementById('cfg-name')?.value || 'Simulazione').trim();
-      const seedInput = document.getElementById('cfg-seed')?.value;
+      const nameInput = requireElement<HTMLInputElement>('cfg-name');
+      const name = (nameInput.value || 'Simulazione').trim();
+      const seedInput = requireElement<HTMLInputElement>('cfg-seed').value;
       const seed = seedInput ? (parseInt(seedInput, 10) | 0) : ((Math.random() * 1e9) | 0);
-      const quality = document.getElementById('cfg-quality')?.value || 'med';
-      const gravity = parseFloat(document.getElementById('cfg-gravity')?.value || '9.81');
-      const radius = parseInt(document.getElementById('cfg-radius')?.value || '4', 10);
-      const collapses = document.getElementById('cfg-collapses')?.checked ?? true;
-      const drops = document.getElementById('cfg-drops')?.checked ?? true;
+      const quality = requireElement<HTMLSelectElement>('cfg-quality').value || 'med';
+      const gravity = parseFloat(requireElement<HTMLInputElement>('cfg-gravity').value || '9.81');
+      const radius = parseInt(requireElement<HTMLInputElement>('cfg-radius').value || '4', 10);
+      const collapses = requireElement<HTMLInputElement>('cfg-collapses').checked;
+      const drops = requireElement<HTMLInputElement>('cfg-drops').checked;
 
       this.simName = name;
       this.config = { quality, gravity, radius, collapses, drops };
       this.renderRadius = radius;
       // applica gravità al giocatore
       this.player.gravity = gravity;
-      // qualità: regola particelle/debris
-      if (quality === 'low') { /* i cap sono in constants; qui solo log */ }
-      document.title = name + ' — Destructor Simulator';
+      document.title = `${this.simName} — Destructor Simulator`;
       this.start(seed);
     });
-    document.getElementById('btn-resume').addEventListener('click', () => this.resume());
-    document.getElementById('btn-regen').addEventListener('click', () => this.resetWorld());
-    const rdSlider = document.getElementById('rd-slider');
-    const rdVal = document.getElementById('rd-val');
-    if (rdSlider) {
-      rdSlider.addEventListener('input', () => {
-        this.renderRadius = +rdSlider.value;
-        if (rdVal) rdVal.textContent = rdSlider.value;
-      });
-    }
-    document.getElementById('overlay-pause').addEventListener('click', (e) => {
-      if (e.target.closest('button')) return;
+
+    requireElement<HTMLButtonElement>('btn-resume').addEventListener('click', () => this.resume());
+    requireElement<HTMLButtonElement>('btn-regen').addEventListener('click', () => this.resetWorld());
+
+    const rdSlider = requireElement<HTMLInputElement>('rd-slider');
+    const rdVal = requireElement<HTMLElement>('rd-val');
+    rdSlider.addEventListener('input', () => {
+      this.renderRadius = Number(rdSlider.value);
+      rdVal.textContent = rdSlider.value;
+    });
+
+    requireElement<HTMLElement>('overlay-pause').addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('button')) return;
       this.resume();
     });
 
@@ -632,7 +782,7 @@ export class Game {
       if (!locked && e.target !== this.canvas) return;
       if (!locked) {
         const now = performance.now();
-        if (!this._lockRetry || now - this._lockRetry > 1500) {
+        if (this._lockRetry === 0 || now - this._lockRetry > 1500) {
           this._lockRetry = now;
           this.requestLock();
         }
@@ -659,14 +809,16 @@ export class Game {
       if (this.state !== 'playing') return;
 
       switch (e.code) {
-        case 'KeyE':
+        case 'KeyE': {
           // apri/chiudi inventario
           const inv = document.getElementById('inventory');
           if (inv) inv.classList.toggle('hidden');
           break;
+        }
         case 'KeyP': {
-          const modes = ['first', 'third', 'front'];
-          this.cameraMode = modes[(modes.indexOf(this.cameraMode) + 1) % modes.length];
+          const modes: readonly CameraMode[] = ['first', 'third', 'front'];
+          const next = modes[(modes.indexOf(this.cameraMode) + 1) % modes.length] ?? this.cameraMode;
+          this.cameraMode = next;
           this.hud.toast('VISTA: ' + this.cameraMode.toUpperCase(), 1400);
           break;
         }
@@ -719,10 +871,10 @@ export class Game {
 
   // bulldozer rimosso
 
-  breakBlock() {
+  breakBlock(): void {
     const { origin, dir } = this.player.getRay();
     const hit = this.world.raycast(origin, dir, 6);
-    if (!hit || !hit.hit) return;
+    if (!hit.hit) return;
     const m = this.world.get(hit.x, hit.y, hit.z);
     const key = `${hit.x},${hit.y},${hit.z}`;
     if (this.lastBreakKey !== key) {
@@ -730,7 +882,7 @@ export class Game {
       this.lastBreakKey = key;
     }
     const hardness = m === 7 || m === 3 || m === 4 || m === 9 ? 6 : m === 11 ? 2 : 4;
-    const hits = (this.breakProgress.get(key) || 0) + 1;
+    const hits = (this.breakProgress.get(key) ?? 0) + 1;
     this.audio.init();
     this.audio.impact(soundOf(m) || 'grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 0.6);
     this.hud.pulseCrosshair();
@@ -742,24 +894,25 @@ export class Game {
     this.lastBreakKey = null;
     this.world.set(hit.x, hit.y, hit.z, 0);
     this.score += 1;
-    this.inventory.set(m, (this.inventory.get(m) || 0) + 1);
+    this.inventory.set(m, (this.inventory.get(m) ?? 0) + 1);
     this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
     this.handSwing = 1;
   }
 
-  selectSlot(index) {
+  selectSlot(index: number): void {
     this.selectedSlot = (index + this.inventoryItems.length) % this.inventoryItems.length;
     if (this.hand) {
-      const p = MAT_PROPS[this.inventoryItems[this.selectedSlot]];
+      const matId = this.inventoryItems[this.selectedSlot] ?? MAT.AIR;
+      const p = MAT_PROPS[matId] ?? null;
       this.hand.material.color.setHex(p ? p.color : 0xffffff);
     }
     this.hud.setSelectedSlot(this.selectedSlot);
   }
 
-  placeBlock() {
+  placeBlock(): void {
     const { origin, dir } = this.player.getRay();
     const hit = this.world.raycast(origin, dir, 30);
-    if (!hit || !hit.hit) return;
+    if (!hit.hit) return;
     const nx = hit.nx > 0 ? 1 : hit.nx < 0 ? -1 : 0;
     const ny = hit.ny > 0 ? 1 : hit.ny < 0 ? -1 : 0;
     const nz = hit.nz > 0 ? 1 : hit.nz < 0 ? -1 : 0;
@@ -770,16 +923,17 @@ export class Game {
     if (this.world.get(vx, vy, vz) !== 0) return;
     const center = new THREE.Vector3((vx + 0.5) * VS, (vy + 0.5) * VS, (vz + 0.5) * VS);
     if (center.distanceTo(this.player.pos) < 1.2) return;
-    if (this.world.set(vx, vy, vz, this.inventoryItems[this.selectedSlot])) {
+    const matId = this.inventoryItems[this.selectedSlot] ?? MAT.STONE;
+    if (this.world.set(vx, vy, vz, matId)) {
       this.buildUndo.push({ x: vx, y: vy, z: vz });
       if (this.buildUndo.length > 50) this.buildUndo.shift();
       this.hud.toast('BLOCCO POSATO', 600);
       this.audio.init();
-      this.audio.impact(soundOf(this.inventoryItems[this.selectedSlot]) || 'stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
+      this.audio.impact(soundOf(matId) || 'stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
     }
   }
 
-  undoBuild() {
+  undoBuild(): void {
     const last = this.buildUndo.pop();
     if (!last) {
       this.hud.toast('NIENTE DA ANNULLARE', 800);
@@ -789,17 +943,19 @@ export class Game {
     this.hud.toast('ANNULLATO', 600);
   }
 
-  updateStructuralMarkers() {
+  updateStructuralMarkers(): void {
     this.clearStructuralMarkers();
     const floating = this.world.findFloatingVoxels();
     const cap = 300;
     const step = Math.max(1, Math.ceil(floating.length / cap));
+    const plane = GRID.sx * GRID.sz;
     for (let i = 0; i < floating.length && this.structuralMarkers.length < cap; i += step) {
       const idx = floating[i];
-      const y = Math.floor(idx / (128 * 128)); // PLANE = SX*SZ = 128*128
-      const r = idx - y * (128 * 128);
-      const z = Math.floor(r / 128);
-      const x = r - z * 128;
+      if (idx === undefined) break;
+      const y = Math.floor(idx / plane);
+      const r = idx - y * plane;
+      const z = Math.floor(r / GRID.sx);
+      const x = r - z * GRID.sx;
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.12, 8, 6),
         new THREE.MeshBasicMaterial({ color: 0xff3333, transparent: true, opacity: 0.7 }),
@@ -810,7 +966,7 @@ export class Game {
     }
   }
 
-  clearStructuralMarkers() {
+  clearStructuralMarkers(): void {
     for (const m of this.structuralMarkers) {
       this.scene.remove(m);
       m.geometry.dispose();
@@ -819,7 +975,7 @@ export class Game {
     this.structuralMarkers.length = 0;
   }
 
-  saveWorld() {
+  saveWorld(): void {
     const blob = new Blob([JSON.stringify({ data: Array.from(this.world.data) })], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -830,34 +986,64 @@ export class Game {
     this.hud.toast('MAPPA SALVATA', 1200);
   }
 
-  loadWorldDialog() {
+  loadWorldDialog(): void {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/json';
-    input.onchange = (ev) => {
-      const file = ev.target.files && ev.target.files[0];
+    input.addEventListener('change', (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const file = target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const json = JSON.parse(e.target.result);
-          const arr = new Uint8Array(json.data);
-          if (arr.length !== this.world.data.length) throw new Error('dimensioni non valide');
-          this.world.data.set(arr);
-          this.world.rebuildAll();
-          this.buildUndo = [];
-          this.clearStructuralMarkers();
-          this.hud.toast('MAPPA CARICATA', 1500);
-        } catch (err) {
-          this.hud.toast('ERRORE CARICAMENTO', 1500);
+      reader.addEventListener('load', (e) => {
+        const result = e.target?.result;
+        if (typeof result !== 'string') {
+          this.hud.toast('FILE NON LEGGIBILE', 2000);
+          return;
         }
-      };
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(result);
+        } catch {
+          this.hud.toast('JSON NON VALIDO', 2000);
+          return;
+        }
+        if (!isSaveFile(parsed)) {
+          this.hud.toast('FORMATO MAPPA NON VALIDO', 2000);
+          return;
+        }
+        const data: unknown = parsed.data;
+        if (!Array.isArray(data)) {
+          this.hud.toast('DATI MAPPA NON VALIDI', 2000);
+          return;
+        }
+        const values: unknown[] = data;
+        if (values.length !== this.world.data.length) {
+          this.hud.toast('DIMENSIONI MAPPA NON VALIDE', 2000);
+          return;
+        }
+        const arr = new Uint8Array(values.length);
+        for (let i = 0; i < values.length; i++) {
+          const value = values[i];
+          if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 255) {
+            this.hud.toast('DATI MAPPA NON VALIDI', 2000);
+            return;
+          }
+          arr[i] = value;
+        }
+        this.world.data.set(arr);
+        this.world.rebuildAll();
+        this.buildUndo = [];
+        this.clearStructuralMarkers();
+        this.hud.toast('MAPPA CARICATA', 1500);
+      });
       reader.readAsText(file);
-    };
+    });
     input.click();
   }
 
-  updateDayNight() {
+  updateDayNight(): void {
     const t = this.dayTime;
     // angolo del sole: 0..2π
     const angle = t * Math.PI * 2 - Math.PI / 2; // 0 = alba (est)
@@ -866,37 +1052,27 @@ export class Game {
 
     // posizione sole
     const sunPos = new THREE.Vector3(sunX * 60, sunHeight * 60, 0.4 * 60);
-    if (this.sunLight) {
-      this.sunLight.position.copy(sunPos).add(new THREE.Vector3(16, 0, 16));
-      this.sunLight.target.position.set(16, 0, 16);
-      this.sunLight.intensity = Math.max(0.05, sunHeight * 2.9 + 0.3);
-    }
-    if (this.skyUniforms) {
-      this.skyUniforms.sunPosition.value.copy(sunPos.clone().normalize());
-    }
+    this.sunLight.position.copy(sunPos).add(new THREE.Vector3(16, 0, 16));
+    this.sunLight.target.position.set(16, 0, 16);
+    this.sunLight.intensity = Math.max(0.05, sunHeight * 2.9 + 0.3);
+    copyVectorUniform(this.skyUniforms, 'sunPosition', sunPos.clone().normalize());
 
     // stelle: visibili di notte
-    if (this.stars) {
-      const night = Math.max(0, -sunHeight);
-      this.stars.material.opacity = night * 0.9;
-      this.stars.rotation.y += 0.0001;
-    }
+    const night = Math.max(0, -sunHeight);
+    this.stars.material.opacity = night * 0.9;
+    this.stars.rotation.y += 0.0001;
 
     // luna: opposta al sole
-    if (this.moon) {
-      const moonVisible = sunHeight < 0.1;
-      this.moon.visible = moonVisible;
-      if (moonVisible) {
-        this.moon.position.set(-sunX * 50, -sunHeight * 50 + 20, -20);
-      }
+    const moonVisible = sunHeight < 0.1;
+    this.moon.visible = moonVisible;
+    if (moonVisible) {
+      this.moon.position.set(-sunX * 50, -sunHeight * 50 + 20, -20);
     }
 
     // hemi light
-    if (this.hemiLight) {
-      const day = Math.max(0, sunHeight);
-      this.hemiLight.intensity = 0.2 + day * 0.5;
-      this.hemiLight.color.setHSL(0.6, 0.3, 0.3 + day * 0.4);
-    }
+    const day = Math.max(0, sunHeight);
+    this.hemiLight.intensity = 0.2 + day * 0.5;
+    this.hemiLight.color.setHSL(0.6, 0.3, 0.3 + day * 0.4);
 
     // sfondo/fog
     const nightFactor = Math.max(0, -sunHeight);
@@ -910,21 +1086,21 @@ export class Game {
     }
   }
 
-  armReset() {
+  armReset(): void {
     if (this.resetArmed) {
       this.resetArmed = false;
-      if (this.resetTimer) clearTimeout(this.resetTimer);
+      if (this.resetTimer !== null) window.clearTimeout(this.resetTimer);
       this.resetWorld();
       return;
     }
     this.resetArmed = true;
     this.hud.toast('Premi R di nuovo per generare una nuova mappa', 2600);
-    this.resetTimer = setTimeout(() => {
+    this.resetTimer = window.setTimeout(() => {
       this.resetArmed = false;
     }, 3200);
   }
 
-  start(seed) {
+  start(seed?: number): void {
     if (seed !== undefined) this.generate(seed);
     this.audio.init();
     this.audio.resume();
@@ -934,37 +1110,36 @@ export class Game {
     this.requestLock();
   }
 
-  resume() {
+  resume(): void {
     this.audio.resume();
     this.state = 'playing';
     this.hud.hidePause();
     this.requestLock();
   }
 
-  requestLock() {
+  requestLock(): void {
     try {
-      const p = this.canvas.requestPointerLock();
-      if (p && p.then) {
-        p.then(() => { this._lockFailed = false; }).catch(() => this.onLockFailed());
+      const result: unknown = this.canvas.requestPointerLock();
+      if (result instanceof Promise) {
+        result.then(() => { this._lockFailed = false; }).catch(() => this.onLockFailed());
       }
-    } catch (e) {
+    } catch {
       this.onLockFailed();
     }
   }
 
-  onLockFailed() {
+  onLockFailed(): void {
     if (this._lockFailed) return;
     this._lockFailed = true;
-    console.warn('[Destructor] pointer lock non disponibile: input tramite click sul canvas');
     this.hud.toast('BLOCCO MOUSE NON ATTIVO — CLICCA SUL GIOCO PER GIOCARE', 3500);
   }
 
-  resetWorld() {
+  resetWorld(): void {
     const wasLocked = document.pointerLockElement === this.canvas;
     this.state = 'loading';
     this.hud.showLoading(true);
     this.hud.hidePause();
-    setTimeout(() => {
+    window.setTimeout(() => {
       this.generate((Math.random() * 1e9) | 0);
       this.hud.showLoading(false);
       if (wasLocked) {
@@ -979,7 +1154,7 @@ export class Game {
 
   // ----------------------------------------------------------------- loop
 
-  update(dt) {
+  update(dt: number): void {
     // ciclo giorno/notte (~5 minuti reali per ciclo)
     this.dayTime = (this.dayTime + dt / 300) % 1;
     this.updateDayNight();
@@ -998,19 +1173,17 @@ export class Game {
       }
       this.camera.lookAt(p.x + dir.x * 2, p.y + 1.4, p.z + dir.z * 2);
     }
-    if (this.hand) {
-      this.hand.visible = this.cameraMode === 'first';
-      this.handSwing = Math.max(0, this.handSwing - dt * 4);
-      const s = this.handSwing;
-      this.hand.position.set(0.35 - s * 0.18, -0.35 - s * 0.12, -0.6 + s * 0.18);
-      this.hand.rotation.x = s * 0.9;
-    }
+    this.hand.visible = this.cameraMode === 'first';
+    this.handSwing = Math.max(0, this.handSwing - dt * 4);
+    const s = this.handSwing;
+    this.hand.position.set(0.35 - s * 0.18, -0.35 - s * 0.12, -0.6 + s * 0.18);
+    this.hand.rotation.x = s * 0.9;
 
     // evidenziazione del blocco puntato
-    if (!this.player.inVehicle && this.blockHighlight) {
+    if (!this.player.inVehicle) {
       const { origin, dir } = this.player.getRay();
       const hit = this.world.raycast(origin, dir, 20);
-      if (hit && hit.hit) {
+      if (hit.hit) {
         const cx = hit.x + 0.5;
         const cy = hit.y + 0.5;
         const cz = hit.z + 0.5;
@@ -1018,12 +1191,12 @@ export class Game {
         this.blockHighlight.visible = true;
         // colore in base al materiale
         const matId = this.world.get(hit.x, hit.y, hit.z);
-        const p = MAT_PROPS[matId];
+        const p = MAT_PROPS[matId] ?? null;
         if (p) this.blockHighlight.material.color.setHex(p.color);
       } else {
         this.blockHighlight.visible = false;
       }
-    } else if (this.blockHighlight) {
+    } else {
       this.blockHighlight.visible = false;
     }
 
@@ -1045,6 +1218,7 @@ export class Game {
     // drop materiali: cadono, rimbalzano sul terreno, fluttuano e si raccolgono per prossimità
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
+      if (d === undefined) continue;
       d.life -= dt;
       d.bob += dt * 3.0;
       const half = 0.08;
@@ -1082,16 +1256,16 @@ export class Game {
       }
       const dist = d.mesh.position.distanceTo(this.player.pos);
       if (dist < 2.0) {
-        const cnt = (this.inventory.get(d.matId) || 0) + 1;
+        const cnt = (this.inventory.get(d.matId) ?? 0) + 1;
         this.inventory.set(d.matId, cnt);
         this.scene.remove(d.mesh);
         this.scene.remove(d.shadow);
         d.mesh.material.dispose();
         d.shadow.material.dispose();
         this.drops.splice(i, 1);
-        const p = MAT_PROPS[d.matId];
+        const p = MAT_PROPS[d.matId] ?? null;
         this.hud.toast('RACCOLTO: ' + (p ? p.sound.toUpperCase() : 'MATERIALE') + '  ×' + cnt, 900);
-        this.hud.setInventory(this.inventory);
+        this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
       }
     }
 
@@ -1104,20 +1278,22 @@ export class Game {
     // bulldozer rimosso: nessun prompt
     if (this.promptText) {
       this.promptText = '';
-      this.hud.setPrompt(null);
+      this.hud.setPrompt('');
     }
   }
 
-  animate() {
+  animate(): void {
     requestAnimationFrame(this.animate);
     const dt = Math.min(0.05, this.clock.getDelta());
 
     if (this.state === 'menu') {
-      // mondo gira in background
+      // mondo gira in background (coordinate in metri)
       const t = performance.now() * 0.0002;
-      const cx = 64, cz = 64, r = 58;
-      this.camera.position.set(cx + Math.cos(t) * r, 26, cz + Math.sin(t) * r);
-      this.camera.lookAt(cx, 12, cz);
+      const cx = (GRID.sx * VS) / 2;
+      const cz = (GRID.sz * VS) / 2;
+      const r = Math.max(GRID.sx, GRID.sz) * VS * 0.9;
+      this.camera.position.set(cx + Math.cos(t) * r, GROUND_LEVEL * VS + 6, cz + Math.sin(t) * r);
+      this.camera.lookAt(cx, GROUND_LEVEL * VS + 1.5, cz);
     }
 
     if (this.state === 'playing') {
@@ -1125,16 +1301,16 @@ export class Game {
     }
 
     // minimappa
-    if (this.hud.minimapCanvas) {
-      const c = this.hud.minimapCanvas;
-      const ctx = c.getContext('2d');
+    const c = this.hud.minimapCanvas;
+    const ctx = c.getContext('2d');
+    if (ctx) {
       ctx.fillStyle = '#0b0d10';
       ctx.fillRect(0, 0, c.width, c.height);
       // world bounds (top-down)
-      const scale = c.width / 128;
+      const scale = c.width / GRID.sx;
       // terreno reale (top layer)
-      for (let z = 0; z < 128; z++) {
-        for (let x = 0; x < 128; x++) {
+      for (let z = 0; z < GRID.sz; z++) {
+        for (let x = 0; x < GRID.sx; x++) {
           // trova blocco più alto
           let y = Math.min(SY - 1, 24);
           while (y >= 0 && this.world.get(x, y, z) === 0) y--;

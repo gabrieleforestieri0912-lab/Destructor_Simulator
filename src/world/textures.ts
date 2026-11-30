@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 
-function hash2(x, y, seed) {
+function hash2(x: number, y: number, seed: number): number {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1442695041);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   h ^= h >>> 16;
   return (h >>> 0) / 4294967295;
 }
 
-const wrap = (a, p) => ((a % p) + p) % p;
+const wrap = (a: number, p: number): number => ((a % p) + p) % p;
 
-function vnoise(x, y, period, seed) {
+function vnoise(x: number, y: number, period: number, seed: number): number {
   const xi = Math.floor(x);
   const yi = Math.floor(y);
   const xf = x - xi;
@@ -27,7 +27,7 @@ function vnoise(x, y, period, seed) {
   return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
 }
 
-function fbm(u, v, seed) {
+function fbm(u: number, v: number, seed: number): number {
   let sum = 0;
   let amp = 0.5;
   let total = 0;
@@ -39,12 +39,12 @@ function fbm(u, v, seed) {
   return sum / total;
 }
 
-/**
- * Crea una texture di dettaglio (quasi bianca) e una normal map
- * procedurali e perfettamente tiling. Una sola texture per tutti
- * i materiali: il colore arriva dai vertex color dei voxel.
- */
-export function createSurfaceTextures(renderer) {
+export interface SurfaceTextures {
+  readonly map: THREE.CanvasTexture;
+  readonly normalMap: THREE.CanvasTexture;
+}
+
+export function createSurfaceTextures(renderer: THREE.WebGLRenderer): SurfaceTextures {
   const size = 256;
   const height = new Float32Array(size * size);
 
@@ -58,15 +58,15 @@ export function createSurfaceTextures(renderer) {
     }
   }
 
-  // --- albedo / dettaglio -------------------------------------------------
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size;
   colorCanvas.height = size;
   const cctx = colorCanvas.getContext('2d');
+  if (!cctx) throw new Error('Contesto 2D non disponibile per la texture albedo');
   const cimg = cctx.createImageData(size, size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const h = height[y * size + x];
+      const h = height[y * size + x] ?? 0;
       let g = 0.86 + h * 0.14;
       const speck = hash2(x, y, 991);
       if (speck > 0.992) g *= 0.82;
@@ -81,19 +81,19 @@ export function createSurfaceTextures(renderer) {
   }
   cctx.putImageData(cimg, 0, 0);
 
-  // --- normal map ---------------------------------------------------------
   const normalCanvas = document.createElement('canvas');
   normalCanvas.width = size;
   normalCanvas.height = size;
   const nctx = normalCanvas.getContext('2d');
+  if (!nctx) throw new Error('Contesto 2D non disponibile per la normal map');
   const nimg = nctx.createImageData(size, size);
   const strength = 1.15;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const hl = height[y * size + wrap(x - 1, size)];
-      const hr = height[y * size + wrap(x + 1, size)];
-      const hd = height[wrap(y - 1, size) * size + x];
-      const hu = height[wrap(y + 1, size) * size + x];
+      const hl = height[y * size + wrap(x - 1, size)] ?? 0;
+      const hr = height[y * size + wrap(x + 1, size)] ?? 0;
+      const hd = height[wrap(y - 1, size) * size + x] ?? 0;
+      const hu = height[wrap(y + 1, size) * size + x] ?? 0;
       const dx = (hr - hl) * strength;
       const dy = (hu - hd) * strength;
       const len = Math.hypot(dx, dy, 1);
