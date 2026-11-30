@@ -43,6 +43,14 @@ describe('i18n', () => {
     expect(t('tool.redo')).toBe('Redo');
   });
 
+  it('include le etichette dei moduli professionali', () => {
+    expect(t('module.panel.title')).toBe('MODULI PROFESSIONALI');
+    expect(t('module.tab.waste')).toBe('Audit rifiuti');
+    setLocale('en');
+    expect(t('module.tab.earthworks')).toBe('Earthworks');
+    expect(t('help.modules')).toBe('Open/close professional modules');
+  });
+
   it('non fallisce senza DOM', () => {
     expect(() => applyI18n()).not.toThrow();
   });

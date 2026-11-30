@@ -8,6 +8,7 @@ export type Tonnes = Branded<number, 'Tonnes'>;
 export type Kilograms = Branded<number, 'Kilograms'>;
 export type SquareMeters = Branded<number, 'SquareMeters'>;
 export type EurosPerTonne = Branded<number, 'EurosPerTonne'>;
+export type Euros = Branded<number, 'Euros'>;
 
 export type VoxelSizeM = 0.1 | 0.25 | 0.5 | 1;
 
@@ -39,6 +40,10 @@ export function tonnes(value: number): Tonnes {
 
 export function eurosPerTonne(value: number): EurosPerTonne {
   return value as EurosPerTonne;
+}
+
+export function euros(value: number): Euros {
+  return value as Euros;
 }
 
 export function voxelVolume(voxelSizeM: VoxelSizeM): CubicMeters {

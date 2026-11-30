@@ -17,12 +17,18 @@ import { AudioEngine } from '../fx/AudioEngine';
 import { HUD } from '../ui/HUD';
 import { requireElement } from '../ui/requireElement';
 import { ensureToolPanelRegistered, type ToolPanel } from '../ui/ToolPanel';
+import { ensureModulesPanelRegistered, type ModulesPanel } from '../ui/ModulesPanel';
 import { logger } from './logger';
 import { ActionLog, type ActionKind, type ToolAction, type VoxelPosition } from './actionLog';
 import { CommandHistory, VoxelEditCommand } from './commands';
 import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
-import { voxelVolume, volumeToMass } from '../domain/units';
+import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
+import { estimateEarthworks } from '../modules/earthworks';
+import { buildDemolitionPlan } from '../modules/planning';
+import { evaluateTraining } from '../modules/training';
+import { buildWasteAudit } from '../modules/wasteAudit';
+import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import {
   decodeProject,
   describeDecodeError,
@@ -122,6 +128,11 @@ export class Game {
   private readonly world: VoxelWorld;
   private readonly hud: HUD;
   private readonly toolPanel: ToolPanel;
+  private readonly modulesPanel: ModulesPanel;
+  private modulesSurvey: VoxelSurvey | null;
+  private modulesDirty: boolean;
+  private designLevelM: Meters;
+  private modulesVisible: boolean;
   private readonly actionLog: ActionLog;
   private activeTool: ToolId;
   private readonly audio: AudioEngine;
@@ -181,6 +192,10 @@ export class Game {
     this.selectedSlot = 0;
     this.activeTool = DEFAULT_TOOL;
     this.actionLog = new ActionLog();
+    this.modulesSurvey = null;
+    this.modulesDirty = true;
+    this.modulesVisible = false;
+    this.designLevelM = meters(GROUND_LEVEL * VS);
     this.structuralView = false;
     this.structuralMarkers = [];
     this.structuralTimer = 0;
@@ -218,8 +233,14 @@ export class Game {
     this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
     this.hud.setSelectedSlot(this.selectedSlot);
     ensureToolPanelRegistered();
+    ensureModulesPanelRegistered();
     this.toolPanel = requireElement<ToolPanel>('tool-panel');
+    this.modulesPanel = requireElement<ModulesPanel>('modules-panel');
+    this.modulesPanel.designStepM = VS;
+    this.modulesPanel.onRefresh = () => this.refreshModules(true);
+    this.modulesPanel.onDesignLevelChange = (value) => this.setDesignLevel(value);
     this.syncToolPanel();
+    this.syncModulesPanel();
     this.audio = new AudioEngine();
     this.world = new VoxelWorld(this.scene, this.renderer);
     this.renderRadius = 4;
@@ -444,8 +465,10 @@ export class Game {
     this.lastBreakKey = null;
     this.actionLog.clear();
     this.commandHistory.clear();
+    this.modulesDirty = true;
     this.toolPanel.inspection = '';
     this.syncToolPanel();
+    if (this.modulesVisible) this.refreshModules(true);
     // rimuovi i drop rimasti (geometria condivisa: non dispose)
     for (const d of this.drops) {
       this.scene.remove(d.mesh);
@@ -464,6 +487,7 @@ export class Game {
 
   handleDestroy(ev: DestroyEvent): void {
     if (!ev.count) return;
+    this.modulesDirty = true;
     this.score += ev.count * 10;
 
     const mat = ev.removed[3] ?? MAT.CONCRETE;
@@ -553,6 +577,7 @@ export class Game {
   handleCollapse(ev: CollapseEvent): void {
     if (!ev.count) return;
     if (this.config && this.config.collapses === false) return;
+    this.modulesDirty = true;
     this.score += ev.count * 18;
 
     const n = ev.count;
@@ -828,10 +853,17 @@ export class Game {
     document.addEventListener('contextmenu', (e) => e.preventDefault());
 
     window.addEventListener('keydown', (e) => {
-      this.player.keys.add(e.code);
-      if (e.code === 'Space') e.preventDefault();
+      const target = e.target;
+      const editing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement;
+      if (!editing) {
+        this.player.keys.add(e.code);
+        if (e.code === 'Space') e.preventDefault();
+      }
       if (e.repeat) return;
-      if (this.state !== 'playing') return;
+      if (editing || this.state !== 'playing') return;
 
       switch (e.code) {
         case 'Digit1':
@@ -908,6 +940,7 @@ export class Game {
           else this.updateStructuralMarkers();
           break;
         }
+        case 'KeyF': this.toggleModules(); break;
         case 'KeyH': this.hud.toggleHelp(); break;
         case 'KeyR': this.armReset(); break;
         default: break;
@@ -937,6 +970,53 @@ export class Game {
     this.toolPanel.actions = this.actionLog.latest();
     this.toolPanel.canUndo = this.commandHistory.canUndo;
     this.toolPanel.canRedo = this.commandHistory.canRedo;
+  }
+
+  /** Ricalcola i moduli professionali dallo stato corrente del mondo. */
+  private refreshModules(force: boolean): void {
+    if (force || this.modulesDirty || this.modulesSurvey === null) {
+      this.modulesSurvey = scanVoxelSurvey({
+        data: this.world.data,
+        grid: GRID,
+        area: { ...TARGET, y0: GY },
+      });
+      this.modulesDirty = false;
+    }
+    this.syncModulesPanel();
+  }
+
+  private syncModulesPanel(): void {
+    const survey = this.modulesSurvey;
+    if (survey === null) {
+      this.modulesPanel.plan = null;
+      this.modulesPanel.audit = null;
+      this.modulesPanel.training = null;
+      this.modulesPanel.earthworks = null;
+      return;
+    }
+    const audit = buildWasteAudit(survey);
+    this.modulesPanel.plan = buildDemolitionPlan(survey);
+    this.modulesPanel.audit = audit;
+    this.modulesPanel.training = evaluateTraining(this.actionLog.latest(), audit);
+    const earthworks = estimateEarthworks(survey, this.designLevelM);
+    this.modulesPanel.earthworks = earthworks;
+    this.designLevelM = earthworks.designLevelM;
+    this.modulesPanel.designLevelM = earthworks.designLevelM;
+  }
+
+  private setDesignLevel(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.designLevelM = meters(value);
+    this.refreshModules(false);
+  }
+
+  private toggleModules(): void {
+    this.modulesVisible = !this.modulesVisible;
+    this.modulesPanel.classList.toggle('hidden', !this.modulesVisible);
+    if (this.modulesVisible) {
+      this.hud.setHelpVisible(false);
+      this.refreshModules(false);
+    }
   }
 
   private recordAction(tool: ActionKind, materialId: number, voxel: VoxelPosition): ToolAction {
@@ -1031,6 +1111,7 @@ export class Game {
       this.commandHistory.push(new VoxelEditCommand(action.sequence, 'demolish', [
         { x: target.x, y: target.y, z: target.z, before: m, after: MAT.AIR },
       ]));
+      this.modulesDirty = true;
       this.syncToolPanel();
     }
   }
@@ -1072,6 +1153,7 @@ export class Game {
       this.commandHistory.push(new VoxelEditCommand(action.sequence, 'place', [
         { x: vx, y: vy, z: vz, before: MAT.AIR, after: matId },
       ]));
+      this.modulesDirty = true;
       this.syncToolPanel();
     }
   }
@@ -1094,6 +1176,7 @@ export class Game {
       return;
     }
     this.logCommandReversal('undo', command);
+    this.modulesDirty = true;
     this.hud.toast(`ANNULLATO: ${command.kind.toUpperCase()}`, 900);
   }
 
@@ -1104,6 +1187,7 @@ export class Game {
       return;
     }
     this.logCommandReversal('redo', command);
+    this.modulesDirty = true;
     this.hud.toast(`RIPETUTO: ${command.kind.toUpperCase()}`, 900);
   }
 
@@ -1246,8 +1330,10 @@ export class Game {
     this.score = 0;
     this.commandHistory.clear();
     this.actionLog.clear();
+    this.modulesDirty = true;
     this.toolPanel.inspection = '';
     this.syncToolPanel();
+    if (this.modulesVisible) this.refreshModules(true);
     this.clearStructuralMarkers();
     this.hud.setStats(this.score, this.world.percent, this.world.destroyedCount);
     logger.info(message, { voxelCount: data.length, targetTotal });

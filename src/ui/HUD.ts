@@ -131,4 +131,8 @@ export class HUD {
   toggleHelp(): void {
     this.help.classList.toggle('hidden');
   }
+
+  setHelpVisible(visible: boolean): void {
+    this.help.classList.toggle('hidden', !visible);
+  }
 }

@@ -58,3 +58,14 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Scorciatoie**: `Ctrl+Z` annulla, `Ctrl+Y` e `Ctrl+Shift+Z` ripetono. `Ctrl+Shift+Z` è stato aggiunto perché è la convenzione più diffusa, mantenendo `Ctrl+Y` per compatibilità.
 - **Livelli**: la vecchia pila `buildUndo` (solo posizionamento, non collegata a tasti) è stata rimossa. Non era reversibile in modo coerente e non tracciava la demolizione.
 - **Limite**: 50 comandi, lo stesso valore del registro operazioni, espresso come costante condivisa (`COMMAND_HISTORY_LIMIT = ACTION_HISTORY_LIMIT`).
+
+## Fase 6
+
+- **Ambito interpretato**: la Fase 6 introduce i quattro moduli professionali come computi e pannelli operativi, non come report normativi. Non vengono ancora prodotti PDF/XLSX, import IFC/OBJ o scenari multiutente: restano nelle fasi successive.
+- **Scansione unica**: `src/modules/voxelSurvey.ts` attraversa una sola volta l'area di lavoro e condivide conteggi per materiale, strati e colonne. Il risultato è calcolato su richiesta quando si apre il pannello o si preme “RICALCOLA”; non viene ricalcolato a ogni frame né a ogni voxel rimosso.
+- **Pianificazione**: `src/modules/planning.ts` suddivide il volume in bande di quota dall'alto verso il basso. È una sequenza indicativa per organizzare il lavoro: non è una sequenza strutturale e non stabilisce quali elementi siano portanti.
+- **Audit rifiuti**: `src/modules/wasteAudit.ts` raggruppa i voxel per categoria di catalogo e calcola volume, massa stimata, quota recuperabile, costi e CO₂. I codici rifiuto vuoti sono conteggiati come “da compilare”; costi e fattori restano valori predefiniti, da verificare. Il risultato non sostituisce un audit normativo.
+- **Formazione**: `src/modules/training.ts` misura solo i passaggi svolti nel simulatore (ispezione, registrazione, annulla/ripeti, controllo dei codici). Non valuta competenze, non certifica e non attesta conformità alla formazione di cantiere.
+- **Movimento terra**: `src/modules/earthworks.ts` confronta la superficie solida con una quota di progetto orizzontale e restituisce taglio, riempimento e bilancio netto. La quota viene limitata all'intervallo effettivamente scansionato; la densità predefinita è quella della categoria “Terra”. Non è un computo esecutivo né una verifica geotecnica.
+- **Interfaccia**: aggiunto il secondo web component Lit `<demoplan-modules-panel>` (`src/ui/ModulesPanel.ts`), aperto con `F`. Il pannello riceve dati già calcolati e non accede al mondo. La quota di progetto è modificabile dal pannello; mentre un campo numerico ha il fuoco, i tasti di gioco sono ignorati.
+- **Dichiarazioni**: tutti i moduli mantengono la formula “non verifica strutturale” per i crolli BFS e non usano “struttura verificata” o “sicuro”. I disclaimer sono parte dei risultati, non solo dell'interfaccia.

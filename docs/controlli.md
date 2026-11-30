@@ -18,6 +18,7 @@
 | R | Rigenera mappa |
 | M | Muto |
 | K | Mostra connessione a terra (non verifica strutturale) |
+| F | Apri/chiudi moduli professionali |
 | Esc | Pausa |
 | Ctrl+Z | Annulla l'ultimo comando |
 | Ctrl+Y / Ctrl+Shift+Z | Ripete l'ultimo comando annullato |
@@ -25,3 +26,5 @@
 | Ctrl+O | Carica progetto `.demoplan` o JSON legacy |
 
 Il registro operazioni e la disponibilità di annulla/ripeti sono consultabili nel pannello degli strumenti in basso a destra. L'undo è geometrico: ripristina i materiali dei voxel, non punteggio, inventario o crolli conseguenti.
+
+I moduli professionali si aprono in basso a sinistra con `F`. Il pannello mostra il calcolo più recente: dopo una modifica al mondo premere **RICALCOLA**. La quota di progetto del modulo movimento terra è modificabile dal pannello; mentre il campo ha il fuoco, i tasti di gioco non vengono eseguiti.

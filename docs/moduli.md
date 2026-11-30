@@ -1,0 +1,73 @@
+# Moduli professionali
+
+La Fase 6 introduce quattro moduli di analisi, disponibili nel pannello Lit `<demoplan-modules-panel>` aperto con `F`.
+
+Tutti i moduli partono da una scansione unica dell'area di lavoro (`TARGET`) a partire dalla quota del terreno (`GY`). Il calcolo avviene su richiesta: all'apertura del pannello, alla modifica della quota di progetto o premendo **RICALCOLA**. Non viene eseguito a ogni frame.
+
+## Indagine voxel condivisa
+
+`src/modules/voxelSurvey.ts` produce:
+
+- conteggio dei voxel per ID materiale;
+- conteggio per strato Y e per materiale;
+- quota massima solida di ogni colonna;
+- limiti effettivi dell'area scansionata.
+
+Il sentinella `NO_SOLID_Y` indica una colonna o un'area senza materiale.
+
+## Pianificazione demolizioni
+
+`src/modules/planning.ts` suddivide il volume in `PLANNING_PHASE_COUNT = 3` bande di quota, dall'alto verso il basso. Per ogni fase riporta:
+
+- intervallo di quota in metri;
+- numero di voxel;
+- volume in m³;
+- massa stimata in kg;
+- materiali coinvolti.
+
+La sequenza è **indicativa per la pianificazione**. Non è una sequenza strutturale, non individua elementi portanti e non sostituisce un progetto di demolizione.
+
+## Audit rifiuti
+
+`src/modules/wasteAudit.ts` raggruppa i voxel per categoria del catalogo materiali. Per ogni categoria calcola:
+
+- volume in m³;
+- massa stimata in tonnellate;
+- percentuale e massa recuperabile;
+- costo di smaltimento e ricavo di recupero stimati;
+- CO₂ stimata;
+- codice rifiuto, se compilato.
+
+I codici rifiuto vuoti vengono conteggiati separatamente. Densità, percentuali, costi e fattori CO₂ sono **valori predefiniti, da verificare**. Il risultato non sostituisce un audit normativo e non attribuisce codici rifiuto automaticamente.
+
+## Formazione
+
+`src/modules/training.ts` valuta i passaggi svolti nel simulatore:
+
+| Passaggio | Completato quando |
+| --- | --- |
+| Ispezione | esiste almeno un'azione `inspect` |
+| Registrazione | esiste almeno un'azione nel registro |
+| Annulla/ripeti | esiste almeno un'azione `undo` o `redo` |
+| Codici rifiuto | l'audit non ha codici mancanti ed è non vuoto |
+
+È un percorso dimostrativo sull'uso del software. **Non certifica competenze**, non attesta conformità normativa e non sostituisce la formazione prevista per il cantiere.
+
+## Movimento terra
+
+`src/modules/earthworks.ts` confronta la superficie solida con una quota di progetto orizzontale.
+
+- **Taglio**: voxel solidi con quota maggiore o uguale alla quota di progetto.
+- **Riempimento**: voxel vuoti tra la superficie esistente e la quota di progetto, per le colonne sotto quota.
+- **Bilancio netto**: taglio meno riempimento, in m³.
+- **Massa netta stimata**: bilancio per la densità della categoria “Terra”.
+
+La quota viene limitata all'intervallo effettivamente scansionato. Il calcolo è geometrico: **non è un computo esecutivo di scavo** e non verifica stabilità, portanza o idoneità dei terreni.
+
+## Limiti comuni
+
+- I crolli restano una BFS sulla connessione a terra: non sono verifica strutturale.
+- Le stime usano valori predefiniti del catalogo, da verificare.
+- Il pannello mostra l'ultimo calcolo: dopo una modifica al mondo va premuto **RICALCOLA**.
+- Non sono ancora disponibili report PDF/XLSX, import IFC/OBJ o scenari multiutente.
+- I moduli non modificano il mondo e non producono comandi reversibili.

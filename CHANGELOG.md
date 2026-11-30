@@ -59,3 +59,16 @@
 - Rimossa la vecchia pila `buildUndo`, non collegata a tasti e limitata al posizionamento.
 - Aggiunti test su comandi, cronologia e nuove chiavi i18n (52 test totali).
 - Aggiornata la documentazione, incluso `docs/comandi.md`.
+
+### Fase 6 — Moduli professionali
+
+- Aggiunto `src/modules/voxelSurvey.ts`: scansione unica dell'area di lavoro con conteggi per materiale, strati e colonne.
+- Aggiunto `src/modules/planning.ts`: piano indicativo in bande di quota con volume e massa stimata per fase.
+- Aggiunto `src/modules/wasteAudit.ts`: audit rifiuti per categoria, con massa, recupero, costi, CO₂ e codici mancanti.
+- Aggiunto `src/modules/training.ts`: percorso dimostrativo basato sulle azioni registrate; non certifica competenze.
+- Aggiunto `src/modules/earthworks.ts`: taglio, riempimento e bilancio netto rispetto alla quota di progetto.
+- Aggiunto `src/ui/ModulesPanel.ts` (`<demoplan-modules-panel>`), aperto con `F`, con schede per i quattro moduli e quota di progetto modificabile.
+- La scansione viene eseguita su richiesta e memorizzata; il pannello offre **RICALCOLA**.
+- I tasti di gioco vengono ignorati mentre un campo numerico ha il fuoco.
+- Aggiunti test su indagine, pianificazione, audit, formazione e movimento terra (74 test totali).
+- Aggiornata la documentazione, incluso `docs/moduli.md`.

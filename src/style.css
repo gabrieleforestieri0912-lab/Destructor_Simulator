@@ -502,6 +502,13 @@ body,
   bottom: 22px;
 }
 
+#modules-panel {
+  position: absolute;
+  left: 18px;
+  bottom: 22px;
+  z-index: 3;
+}
+
 /* ----------------------------------------------------------------- help */
 
 #help {
