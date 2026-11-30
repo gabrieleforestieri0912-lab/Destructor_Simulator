@@ -47,7 +47,7 @@ import {
 import { MAT, MAT_PROPS, soundOf, type MaterialSound } from '../world/materials';
 import { GRID, GROUND_LEVEL, GY, SPAWN, TARGET, VS, SY } from '../world/constants';
 
-type GameState = 'menu' | 'playing' | 'paused' | 'loading';
+type SimulatorState = 'menu' | 'playing' | 'paused' | 'loading';
 type CameraMode = 'first' | 'third' | 'front';
 
 interface SimConfig {
@@ -119,7 +119,7 @@ function isSaveFile(value: unknown): value is { data: unknown } {
   return typeof value === 'object' && value !== null && 'data' in value;
 }
 
-export class Game {
+export class Simulator {
   private readonly canvas: HTMLCanvasElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
@@ -164,7 +164,7 @@ export class Game {
   private readonly breakProgress: Map<string, number>;
   private lastBreakKey: string | null;
   private handSwing: number;
-  private state: GameState;
+  private state: SimulatorState;
   private config: SimConfig | null;
   private simName: string;
   private cameraMode: CameraMode;
@@ -476,6 +476,7 @@ export class Game {
     this.player.teleport(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.yaw);
     this.player.updateCamera(0.016, false);
     this.score = 0;
+    this.designLevelM = meters(GROUND_LEVEL * VS);
     this.player.hp = this.player.maxHp;
     this.milestones.clear();
     this.debris.clear();
@@ -782,7 +783,7 @@ export class Game {
     btnStart.addEventListener('click', () => {
       // leggi configurazione
       const nameInput = requireElement<HTMLInputElement>('cfg-name');
-      const name = (nameInput.value || 'Simulazione').trim();
+      const name = nameInput.value.trim() || 'Simulazione';
       const seedInput = requireElement<HTMLInputElement>('cfg-seed').value;
       const seed = seedInput ? (parseInt(seedInput, 10) | 0) : ((Math.random() * 1e9) | 0);
       const quality = requireElement<HTMLSelectElement>('cfg-quality').value || 'med';
@@ -796,7 +797,7 @@ export class Game {
       this.renderRadius = radius;
       // applica gravità al giocatore
       this.player.gravity = gravity;
-      document.title = `${this.simName} — Destructor Simulator`;
+      document.title = `${this.simName} — ${BRAND.name}`;
       this.start(seed);
     });
 
@@ -1302,7 +1303,15 @@ export class Game {
 
   saveWorld(): void {
     try {
-      const bytes = encodeProject(this.world.data, { grid: GRID, groundLevel: GY, target: TARGET });
+      const bytes = encodeProject(this.world.data, {
+        grid: GRID,
+        groundLevel: GY,
+        target: TARGET,
+        metadata: {
+          projectName: this.simName,
+          designLevelM: this.designLevelM,
+        },
+      });
       const blob = new Blob([bytes], { type: 'application/octet-stream' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1313,6 +1322,8 @@ export class Game {
       logger.info('progetto salvato', {
         bytes: bytes.length,
         voxelCount: this.world.data.length,
+        projectName: this.simName,
+        designLevelM: this.designLevelM,
       });
       this.hud.toast('PROGETTO SALVATO', 1200);
     } catch (error) {
@@ -1366,6 +1377,15 @@ export class Game {
       logger.warn('griglia del progetto non compatibile', { header: header.grid });
       this.hud.toast('GRIGLIA PROGETTO NON COMPATIBILE', 2500);
       return;
+    }
+    if (header.metadata !== null) {
+      this.simName = header.metadata.projectName;
+      this.designLevelM = meters(header.metadata.designLevelM);
+      document.title = `${this.simName} — ${BRAND.name}`;
+      logger.info('metadati progetto caricati', {
+        projectName: header.metadata.projectName,
+        designLevelM: header.metadata.designLevelM,
+      });
     }
     this.applyLoadedVoxels(data, 'progetto demoplan caricato');
   }
@@ -1505,7 +1525,7 @@ export class Game {
   onLockFailed(): void {
     if (this._lockFailed) return;
     this._lockFailed = true;
-    this.hud.toast('BLOCCO MOUSE NON ATTIVO — CLICCA SUL GIOCO PER GIOCARE', 3500);
+    this.hud.toast('BLOCCO MOUSE NON ATTIVO - CLICCA PER ATTIVARE IL PUNTATORE', 3500);
   }
 
   resetWorld(): void {

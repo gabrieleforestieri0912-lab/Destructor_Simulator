@@ -16,15 +16,15 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Nessun numero magico**: griglia, chunk e limiti del mondo sono letti da `GRID`; il minimappa e i marker strutturali non usano più `128` hardcoded.
 - **Catalogo materiali**: i valori predefiniti (densità, costi, recupero, CO₂) sono segnaposto esplicitamente marcati `valori predefiniti, da verificare`; `wasteCode` è volutamente vuoto perché l'utente deve compilarlo. Nessun valore è presentato come normativo o ufficiale.
 - **Mapping materiali**: la mappa ID voxel → categoria catalogo è esplicita e testata. I materiali decorativi sono associati a categorie di rifiuto plausibili; per LED/lampade si usa la categoria "Apparecchiature elettriche", da verificare in sede di audit.
-- **Rimozione anticipata di `Tools.js` e `Bulldozer.js`**: erano già orfani (nessun import da `Game.js`) e sono stati rimossi in anticipo rispetto alla Fase 3 per evitare di convertire a TypeScript codice morto. La Fase 3 introdurrà gli strumenti neutri richiesti.
-- **HUD**: è stato unificato l'aggiornamento dell'inventario in `setInventoryCounts`; i resti relativi a hotbar, armi, veicolo e vita del giocatore sono stati rimossi. Le chiamate obsolete in `Game` vengono eliminate durante la conversione a TypeScript.
+- **Rimozione anticipata di `Tools.js` e `Bulldozer.js`**: erano già orfani (nessun import da `Simulator.ts`) e sono stati rimossi in anticipo rispetto alla Fase 3 per evitare di convertire a TypeScript codice morto. La Fase 3 introdurrà gli strumenti neutri richiesti.
+- **HUD**: è stato unificato l'aggiornamento dell'inventario in `setInventoryCounts`; i resti relativi a hotbar, armi, veicolo e vita del giocatore sono stati rimossi. Le chiamate obsolete in `Simulator` vengono eliminate durante la conversione a TypeScript.
 - **Accesso DOM**: introdotto `requireElement<T>(id)` con errore descrittivo, invece di `getElementById(...)!`.
 
 ## Fase 2
 
 - **Ambito interpretato**: la Fase 2 raccoglie i difetti esplicitamente rimandati dalla conversione della Fase 1 — error boundary, log strutturato, formato binario e `countTargets`. L'interpretazione è prudente: non introduce nuove funzionalità professionali, che restano nelle fasi seguenti.
 - **Logging**: `src/core/logger.ts` registra eventi strutturati (livello, messaggio, contesto, timestamp ISO). Le chiavi sensibili (`token`, `password`, `authorization`, ecc.) sono sostituite con `[REDACTED]` prima della scrittura. Il sink predefinito usa `console`, ma i test iniettano un sink. La cronologia è limitata a 200 eventi.
-- **Error boundary**: i gestori globali di `error` e `unhandledrejection` sono installati prima della creazione del gioco. L'utente vede un pannello non bloccante in italiano con codice errore; stack, percorsi e dettagli interni restano solo nel log strutturato. Il messaggio dichiara esplicitamente che il software non è uno strumento di verifica strutturale.
+- **Error boundary**: i gestori globali di `error` e `unhandledrejection` sono installati prima della avvio dell'applicazione. L'utente vede un pannello non bloccante in italiano con codice errore; stack, percorsi e dettagli interni restano solo nel log strutturato. Il messaggio dichiara esplicitamente che il software non è uno strumento di verifica strutturale.
 - **Formato progetto**: scelto un formato binario `.demoplan` versionato (magic `DEMOPLN1`, versione 1) con header esplicito (griglia, dimensione voxel, livello terreno, area di lavoro, numero voxel), corpo RLE (`u8` materiale + `u16` conteggio) e CRC-32. La decodifica non lancia eccezioni sui dati utente e restituisce codici di errore con messaggi italiani.
 - **Compatibilità**: il caricamento accetta ancora i vecchi file JSON legacy (`{ data: [...] }`), rilevati dall'assenza del magic. Il salvataggio produce solo `.demoplan`.
 - **Validazione all'apertura**: un progetto con griglia o dimensione voxel diverse da quelle attive viene rifiutato con messaggio specifico, invece di essere caricato in una griglia incompatibile.
@@ -41,7 +41,7 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 
 ## Fase 4
 
-- **Strumenti tecnici neutri**: `src/domain/tools.ts` definisce tre operazioni — `inspect` (ispezione non distruttiva), `demolish` (demolizione progressiva) e `place` (posizionamento del materiale). Non ci sono armi, poteri o veicoli: ogni operazione ha un ID stabile, una portata espressa in metri e un flag `destructive`. Le vecchie etichette da gioco (`PUNTI`, `CUBI DISTRUTTI`, `VITA`, `BULLDOZER`, `Rompi blocco`) sono state sostituite da termini tecnici o rimosse perché codice morto.
+- **Strumenti tecnici neutri**: `src/domain/tools.ts` definisce tre operazioni — `inspect` (ispezione non distruttiva), `demolish` (demolizione progressiva) e `place` (posizionamento del materiale). Non ci sono armi, poteri o veicoli: ogni operazione ha un ID stabile, una portata espressa in metri e un flag `destructive`. Le vecchie etichette dell'applicazione precedente (`PUNTI`, `CUBI DISTRUTTI`, `VITA`, `BULLDOZER`, `Rompi blocco`) sono state sostituite da termini tecnici o rimosse perché codice morto.
 - **Selezione strumenti**: tasti `1`/`2`/`3`. Il click sinistro applica lo strumento attivo; il click destro resta il posizionamento rapido per compatibilità con il comportamento precedente. La rotella continua a selezionare il materiale dal catalogo.
 - **Ispezione**: legge materiale, coordinate in metri, volume del voxel e massa stimata dal catalogo. La stima è esplicitamente marcata come tale e non produce giudizi di resistenza o idoneità.
 - **Registro operazioni**: `src/core/actionLog.ts` conserva al massimo 50 operazioni con sequenza e timestamp ISO. È un registro di tracciabilità, **non** un sistema undo: la reversibilità vera resta nella fase successiva. Il metodo `undoBuild` esistente non è ancora collegato ai tasti.
@@ -67,7 +67,7 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Audit rifiuti**: `src/modules/wasteAudit.ts` raggruppa i voxel per categoria di catalogo e calcola volume, massa stimata, quota recuperabile, costi e CO₂. I codici rifiuto vuoti sono conteggiati come “da compilare”; costi e fattori restano valori predefiniti, da verificare. Il risultato non sostituisce un audit normativo.
 - **Formazione**: `src/modules/training.ts` misura solo i passaggi svolti nel simulatore (ispezione, registrazione, annulla/ripeti, controllo dei codici). Non valuta competenze, non certifica e non attesta conformità alla formazione di cantiere.
 - **Movimento terra**: `src/modules/earthworks.ts` confronta la superficie solida con una quota di progetto orizzontale e restituisce taglio, riempimento e bilancio netto. La quota viene limitata all'intervallo effettivamente scansionato; la densità predefinita è quella della categoria “Terra”. Non è un computo esecutivo né una verifica geotecnica.
-- **Interfaccia**: aggiunto il secondo web component Lit `<demoplan-modules-panel>` (`src/ui/ModulesPanel.ts`), aperto con `F`. Il pannello riceve dati già calcolati e non accede al mondo. La quota di progetto è modificabile dal pannello; mentre un campo numerico ha il fuoco, i tasti di gioco sono ignorati.
+- **Interfaccia**: aggiunto il secondo web component Lit `<demoplan-modules-panel>` (`src/ui/ModulesPanel.ts`), aperto con `F`. Il pannello riceve dati già calcolati e non accede al mondo. La quota di progetto è modificabile dal pannello; mentre un campo numerico ha il fuoco, i tasti della simulazione sono ignorati.
 - **Dichiarazioni**: tutti i moduli mantengono la formula "non verifica strutturale" per i crolli BFS e non usano "struttura verificata" o "sicuro". I disclaimer sono parte dei risultati, non solo dell'interfaccia.
 
 ## Fase 7
@@ -75,6 +75,14 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 7 aggiunge l'esportazione dei risultati in CSV e JSON senza nuove dipendenze. PDF e XLSX richiederebbero librerie aggiuntive e restano rinviati; l'utente può aprire il CSV in un foglio di calcolo.
 - **Formato CSV**: separatore `;` per l'uso con impostazioni italiane, UTF-8 con BOM per Excel, fine riga `CRLF`, valori con separatori o virgolette protetti. Ogni CSV contiene il disclaimer del modulo e il limite generale sui crolli BFS.
 - **Formato JSON**: un solo documento con `schemaVersion`, metadati, i quattro moduli e i disclaimer. È pensato per integrazioni e verifica, non come formato normativo.
-- **Separazione**: `src/modules/report.ts` è puro e deterministico; `src/ui/download.ts` è l'unico punto che crea il file nel browser. Il pannello espone due callback e non conosce il Game.
+- **Separazione**: `src/modules/report.ts` è puro e deterministico; `src/ui/download.ts` è l'unico punto che crea il file nel browser. Il pannello espone due callback e non conosce il Simulator.
 - **Nomi file**: progetto, modulo e data ISO normalizzati in minuscolo; i caratteri accentati vengono traslitterati e i simboli sostituiti con `-`.
 - **Limite**: il report descrive l'ultimo calcolo. Non allega il progetto `.demoplan` e non ne verifica la coerenza con il file aperto.
+
+## Fase 8
+
+- **Ambito interpretato**: la Fase 8 rende persistenti i dati professionali nel file `.demoplan`, in formato v2, senza introdurre nuove dipendenze. Non vengono ancora aggiunti report PDF/XLSX, import IFC/OBJ o scenari multiutente.
+- **Compatibilità**: i file v1 restano leggibili e producono metadati null. I file v2 salvano `projectName` e `designLevelM` in JSON UTF-8, protetti dal CRC esistente. I metadati non validi o fuori limite fanno fallire il caricamento con `METADATI PROGETTO NON VALIDI`.
+- **Persistenza nel software**: il salvataggio usa il nome della simulazione e la quota di progetto corrente; il caricamento applica entrambi prima di ricostruire il mondo. La rigenerazione della mappa riporta la quota di progetto al livello del terreno, come per una nuova simulazione.
+- **Brand**: il titolo del documento usa il brand configurabile invece del vecchio nome hard-coded `Destructor Simulator`.
+- **Separazione parziale**: `projectFormat.ts` rimane senza dipendenze dal DOM e utilizzabile in worker; i metadati sono validati esplicitamente e non contengono dati voxel.

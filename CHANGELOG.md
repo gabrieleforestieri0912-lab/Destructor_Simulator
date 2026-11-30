@@ -82,3 +82,13 @@
 - I nomi file sono normalizzati da progetto, modulo e data.
 - Aggiunti test sul report, sui CSV, sul JSON e sui nomi file (81 test totali).
 - Aggiornata la documentazione, incluso `docs/moduli.md` e `docs/decisioni.md`.
+
+### Fase 8 — Metadati di progetto persistenti
+
+- Esteso il formato `.demoplan` alla versione 2 con metadati professionali (`projectName`, `designLevelM`) in JSON UTF-8.
+- I file v1 restano leggibili e producono metadati null; i file v2 non validi sono rifiutati con `METADATI PROGETTO NON VALIDI`.
+- Il salvataggio include nome della simulazione e quota di progetto; il caricamento li applica prima di ricostruire il mondo.
+- La rigenerazione della mappa riporta la quota di progetto al livello del terreno.
+- Il titolo del documento usa il brand configurabile invece del vecchio nome hard-coded.
+- Aggiunti test sul round-trip v2, sulla compatibilità v1 e sulla validazione dei metadati (84 test totali).
+- Aggiornata la documentazione, incluso `docs/robustezza.md` e `docs/decisioni.md`.

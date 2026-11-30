@@ -47,7 +47,7 @@ const formatEuros = (value: number): string => {
 
 /**
  * Pannello Lit dei moduli professionali. Riceve dati già calcolati: non
- * accede al mondo voxel e non modifica lo stato del gioco.
+ * accede al mondo voxel e non modifica lo stato dell'applicazione.
  */
 export class ModulesPanel extends LitElement {
   static override properties = {
@@ -185,7 +185,7 @@ export class ModulesPanel extends LitElement {
   designStepM = 0;
   canExport = false;
 
-  /** Callback imperativi: il pannello non conosce il Game. */
+  /** Callback imperativi: il pannello non conosce il Simulator. */
   onRefresh: (() => void) | null = null;
   onDesignLevelChange: ((value: number) => void) | null = null;
   onExportCsv: ((module: ModuleId) => void) | null = null;

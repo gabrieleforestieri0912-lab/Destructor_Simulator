@@ -37,8 +37,8 @@ Verifica completa:
 
 ## Struttura sorgente
 
-- `src/main.ts` — bootstrap con error boundary installato prima del gioco.
-- `src/core/Game.ts` — loop, input, camera, HUD, interazione.
+- `src/main.ts` — bootstrap con error boundary installato prima del software.
+- `src/core/Simulator.ts` — loop, input, camera, HUD, interazione.
 - `src/core/logger.ts`, `src/core/errorBoundary.ts` — log strutturati e avvisi all'utente.
 - `src/core/actionLog.ts` — registro operazioni con sequenza e timestamp ISO.
 - `src/core/commands.ts` — comandi voxel reversibili e cronologia undo/redo.

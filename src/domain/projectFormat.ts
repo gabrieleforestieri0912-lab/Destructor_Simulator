@@ -6,10 +6,14 @@
 
 const MAGIC = 'DEMOPLN1';
 const FORMAT_VERSION = 1;
+const METADATA_FORMAT_VERSION = 2;
 const HEADER_BYTES = 40;
 const CRC_BYTES = 4;
 const RUN_BYTES = 3;
 const MAX_RUN = 0xffff;
+const MAX_METADATA_BYTES = 64 * 1024;
+const MAX_PROJECT_NAME_LENGTH = 120;
+const MAX_DESIGN_LEVEL_M = 10000;
 const ALLOWED_VOXEL_MM: readonly number[] = Object.freeze([100, 250, 500, 1000]);
 
 export interface ProjectGrid {
@@ -33,6 +37,13 @@ export interface ProjectHeader {
   readonly groundLevel: number;
   readonly target: ProjectArea;
   readonly voxelCount: number;
+  readonly metadata: ProjectMetadata | null;
+}
+
+/** Dati professionali salvati accanto ai voxel; assenti nei file v1. */
+export interface ProjectMetadata {
+  readonly projectName: string;
+  readonly designLevelM: number;
 }
 
 export interface ProjectFile {
@@ -49,6 +60,7 @@ export type DecodeErrorCode =
   | 'invalid-target'
   | 'size-mismatch'
   | 'invalid-rle'
+  | 'invalid-metadata'
   | 'crc-mismatch';
 
 export const DECODE_ERROR_MESSAGES: Readonly<Record<DecodeErrorCode, string>> = Object.freeze({
@@ -60,6 +72,7 @@ export const DECODE_ERROR_MESSAGES: Readonly<Record<DecodeErrorCode, string>> = 
   'invalid-target': 'AREA DI LAVORO NON VALIDA',
   'size-mismatch': 'DIMENSIONI PROGETTO NON VALIDE',
   'invalid-rle': 'DATI VOXEL NON VALIDI',
+  'invalid-metadata': 'METADATI PROGETTO NON VALIDI',
   'crc-mismatch': 'FILE PROGETTO DANNEGGIATO',
 });
 
@@ -71,6 +84,8 @@ export interface EncodeOptions {
   readonly grid: ProjectGrid;
   readonly groundLevel: number;
   readonly target: ProjectArea;
+  /** Se presente, il file usa la versione 2 con metadati professionali. */
+  readonly metadata?: ProjectMetadata;
 }
 
 class ByteWriter {
@@ -114,6 +129,12 @@ class ByteWriter {
     this.length += value.length;
   }
 
+  raw(value: Uint8Array): void {
+    this.ensure(value.length);
+    this.bytes.set(value, this.length);
+    this.length += value.length;
+  }
+
   toUint8Array(): Uint8Array {
     return this.bytes.slice(0, this.length);
   }
@@ -151,6 +172,40 @@ function requireU16(value: number, field: string): void {
   }
 }
 
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function normalizeMetadata(metadata: ProjectMetadata): ProjectMetadata {
+  const projectName = metadata.projectName.trim();
+  if (projectName.length === 0 || projectName.length > MAX_PROJECT_NAME_LENGTH) {
+    throw new RangeError('nome progetto non valido');
+  }
+  if (hasControlChars(projectName)) {
+    throw new RangeError('nome progetto non valido');
+  }
+  if (
+    !Number.isFinite(metadata.designLevelM) ||
+    metadata.designLevelM < 0 ||
+    metadata.designLevelM > MAX_DESIGN_LEVEL_M
+  ) {
+    throw new RangeError('quota di progetto non valida');
+  }
+  return { projectName, designLevelM: metadata.designLevelM };
+}
+
+function metadataBytesFor(metadata: ProjectMetadata | undefined): Uint8Array {
+  if (metadata === undefined) return new Uint8Array(0);
+  const normalized = normalizeMetadata(metadata);
+  const bytes = new TextEncoder().encode(JSON.stringify(normalized));
+  if (bytes.length > MAX_METADATA_BYTES) throw new RangeError('metadati progetto troppo estesi');
+  return bytes;
+}
+
 /** Codifica i voxel in un file `.demoplan`. Lancia solo errori di validazione. */
 export function encodeProject(data: Uint8Array, options: EncodeOptions): Uint8Array<ArrayBuffer> {
   const { grid, target } = options;
@@ -175,10 +230,12 @@ export function encodeProject(data: Uint8Array, options: EncodeOptions): Uint8Ar
   if (data.length !== expected) {
     throw new RangeError('numero di voxel non coerente con la griglia');
   }
+  const metadataBytes = metadataBytesFor(options.metadata);
+  const version = metadataBytes.length === 0 ? FORMAT_VERSION : METADATA_FORMAT_VERSION;
 
   const writer = new ByteWriter();
   writer.ascii(MAGIC);
-  writer.u16(FORMAT_VERSION);
+  writer.u16(version);
   writer.u16(0); // flag riservati
   writer.u16(grid.sx);
   writer.u16(grid.sy);
@@ -191,7 +248,8 @@ export function encodeProject(data: Uint8Array, options: EncodeOptions): Uint8Ar
   writer.u16(target.z0);
   writer.u16(target.z1);
   writer.u32(data.length);
-  writer.u32(0); // riservato
+  writer.u32(metadataBytes.length);
+  writer.raw(metadataBytes);
 
   let index = 0;
   while (index < data.length) {
@@ -230,6 +288,35 @@ function failure(error: DecodeErrorCode): DecodeResult {
   return { ok: false, error };
 }
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function decodeMetadata(bytes: Uint8Array): ProjectMetadata | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  const projectName = parsed.projectName;
+  const designLevelM = parsed.designLevelM;
+  if (
+    typeof projectName !== 'string' ||
+    projectName.length === 0 ||
+    projectName.length > MAX_PROJECT_NAME_LENGTH ||
+    hasControlChars(projectName) ||
+    typeof designLevelM !== 'number' ||
+    !Number.isFinite(designLevelM) ||
+    designLevelM < 0 ||
+    designLevelM > MAX_DESIGN_LEVEL_M
+  ) {
+    return null;
+  }
+  return { projectName, designLevelM };
+}
+
 /** Decodifica e valida un file `.demoplan`. Non lancia eccezioni sui dati utente. */
 export function decodeProject(bytes: Uint8Array): DecodeResult {
   if (bytes.length < HEADER_BYTES + CRC_BYTES) return failure('too-short');
@@ -237,7 +324,9 @@ export function decodeProject(bytes: Uint8Array): DecodeResult {
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const version = view.getUint16(8, true);
-  if (version !== FORMAT_VERSION) return failure('unsupported-version');
+  if (version !== FORMAT_VERSION && version !== METADATA_FORMAT_VERSION) {
+    return failure('unsupported-version');
+  }
 
   const sx = view.getUint16(12, true);
   const sy = view.getUint16(14, true);
@@ -250,6 +339,7 @@ export function decodeProject(bytes: Uint8Array): DecodeResult {
   const z0 = view.getUint16(28, true);
   const z1 = view.getUint16(30, true);
   const voxelCount = view.getUint32(32, true);
+  const metadataLength = view.getUint32(36, true);
 
   if (sx === 0 || sy === 0 || sz === 0 || chunk === 0) return failure('invalid-grid');
   if (!ALLOWED_VOXEL_MM.some((allowed) => allowed === voxelSizeMm)) return failure('invalid-voxel-size');
@@ -257,12 +347,26 @@ export function decodeProject(bytes: Uint8Array): DecodeResult {
   if (voxelCount !== sx * sy * sz) return failure('size-mismatch');
 
   const bodyEnd = bytes.length - CRC_BYTES;
+  const bodyStart = HEADER_BYTES + metadataLength;
+  if (
+    (version === FORMAT_VERSION && metadataLength !== 0) ||
+    metadataLength > MAX_METADATA_BYTES ||
+    bodyStart > bodyEnd
+  ) {
+    return failure('invalid-metadata');
+  }
+
   const storedCrc = view.getUint32(bodyEnd, true);
   if (crc32(bytes.subarray(HEADER_BYTES, bodyEnd)) !== storedCrc) return failure('crc-mismatch');
 
+  const metadata = version === METADATA_FORMAT_VERSION
+    ? decodeMetadata(bytes.subarray(HEADER_BYTES, bodyStart))
+    : null;
+  if (version === METADATA_FORMAT_VERSION && metadata === null) return failure('invalid-metadata');
+
   const data = new Uint8Array(voxelCount);
   let written = 0;
-  let cursor = HEADER_BYTES;
+  let cursor = bodyStart;
   while (cursor < bodyEnd) {
     if (cursor + RUN_BYTES > bodyEnd) return failure('invalid-rle');
     const material = bytes[cursor] ?? 0;
@@ -283,6 +387,7 @@ export function decodeProject(bytes: Uint8Array): DecodeResult {
         groundLevel,
         target: { x0, x1, z0, z1 },
         voxelCount,
+        metadata,
       },
       data,
     },

@@ -85,7 +85,7 @@ index.html                  HUD, overlay e canvas
 src/
   main.js                   entry point
   style.css                 stile di HUD e overlay
-  core/Game.js              orchestrazione, input, punteggio, post-processing
+  core/Simulator.ts              orchestrazione, input, punteggio, post-processing
   world/
     constants.js            dimensioni, spawn, area obiettivo
     materials.js            tabella materiali e proprietà PBR
@@ -111,8 +111,8 @@ Con la mazza o il trapano vengono toccati pochi chunk per colpo; con le esplosio
 bulldozer molti di più. Se su una macchina meno recente scende sotto i 60 FPS si può:
 
 - abbassare `MAX_DEBRIS` / `MAX_PARTICLES` in `src/world/constants.js`;
-- ridurre il pixel ratio massimo in `Game.setupRenderer`;
-- disattivare lo shadow map o il pass SMAA in `Game.setupPost`.
+- ridurre il pixel ratio massimo in `Simulator.setupRenderer`;
+- disattivare lo shadow map o il pass SMAA in `Simulator.setupPost`.
 
 ## Limiti noti
 

@@ -33,7 +33,7 @@ Il pannello mostra strumenti, materiale selezionato, ultima ispezione e registro
 
 > I crolli sono simulati solo come connessione BFS al terreno. DemoPlan non esegue verifica strutturale.
 
-L'HUD esistente resta imperativo: Lit viene affiancato, non sostituisce il codice di rendering del gioco.
+L'HUD esistente resta imperativo: Lit viene affiancato, non sostituisce il codice di rendering dell'applicazione.
 
 ## Registro operazioni
 

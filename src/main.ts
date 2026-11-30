@@ -1,6 +1,6 @@
 import './ui/theme.css';
 import './style.css';
-import { Game } from './core/Game';
+import { Simulator } from './core/Simulator';
 import { installErrorBoundary, reportError } from './core/errorBoundary';
 import { logger } from './core/logger';
 import { applyBrand } from './app/brand';
@@ -14,9 +14,9 @@ try {
   applyTheme();
   applyI18n();
   applyBrand(getLocale());
-  const game = new Game();
+  const game = new Simulator();
   if (import.meta.env.DEV) {
-    const devWindow = window as Window & { __destructor?: Game };
+    const devWindow = window as Window & { __destructor?: Simulator };
     devWindow.__destructor = game;
   }
 } catch (error) {
