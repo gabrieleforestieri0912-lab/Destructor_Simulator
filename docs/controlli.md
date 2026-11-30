@@ -17,7 +17,7 @@
 | V | Volo libero |
 | R | Rigenera mappa |
 | M | Muto |
-| K | Mostra connessione a terra (non verifica strutturale) |
+| I | Importa modello OBJ (voxelizzazione superficiale) |\n| K | Mostra connessione a terra (non verifica strutturale) |
 | F | Apri/chiudi moduli professionali |
 | Esc | Pausa |
 | Ctrl+Z | Annulla l'ultimo comando |

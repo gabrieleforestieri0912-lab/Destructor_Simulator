@@ -27,6 +27,7 @@ import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
 import { analyseSite } from '../modules/analysis';
+import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import type { EarthworksEstimate } from '../modules/earthworks';
 import type { DemolitionPlan } from '../modules/planning';
 import type { TrainingProgress } from '../modules/training';
@@ -40,7 +41,7 @@ import {
 } from '../modules/report';
 import { reportToPdf } from '../modules/pdfReport';
 import { reportToXlsx } from '../modules/xlsxReport';
-import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
+import { parseObj, voxeliseMesh } from '../import/objVoxelizer';
 import {
   MAX_SCENARIOS,
   captureScenario,
@@ -981,6 +982,7 @@ export class Simulator {
           break;
         }
         case 'KeyF': this.toggleModules(); break;
+        case 'KeyI': this.importObjDialog(); break;
         case 'KeyH': this.hud.toggleHelp(); break;
         case 'KeyR': this.armReset(); break;
         default: break;
@@ -1414,6 +1416,38 @@ export class Simulator {
       m.material.dispose();
     }
     this.structuralMarkers.length = 0;
+  }
+
+  importObjDialog(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.obj,text/plain,application/octet-stream';
+    input.addEventListener('change', async (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const file = target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const mesh = parseObj(text);
+        if (mesh.triangles.length === 0) {
+          this.hud.toast('MODELLO OBJ NON VALIDO', 2500);
+          return;
+        }
+        const material = this.inventoryItems[this.selectedSlot] ?? 4;
+        const data = voxeliseMesh(mesh, GRID, material);
+        this.applyLoadedVoxels(data, `modello OBJ importato (${mesh.triangles.length} triangoli)`);
+        logger.info('modello OBJ importato', {
+          triangles: mesh.triangles.length,
+          vertices: mesh.vertices.length,
+          material,
+        });
+      } catch (error) {
+        logger.error('importazione OBJ fallita', { error });
+        this.hud.toast('IMPORTAZIONE OBJ FALLITA', 2500);
+      }
+    });
+    input.click();
   }
 
   saveWorld(): void {

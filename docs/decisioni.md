@@ -109,3 +109,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 12 introduce un servizio di analisi headless (src/modules/analysis.ts) che orchestra indagine, pianificazione, audit, formazione e movimento terra. Non completa ancora la separazione ngine/iewer/modules e non aggiunge import IFC/OBJ o scenari multiutente.
 - **Separazione parziale**: Simulator.syncModulesPanel usa il servizio invece di chiamare direttamente i moduli. I moduli restano puri e testabili; il servizio è coperto da test di integrazione.
 - **Limiti**: il servizio non possiede lo stato del mondo né il rendering; la separazione completa resta nelle fasi successive.
+## Fase 13
+
+- **Ambito interpretato**: la Fase 13 aggiunge l'importazione di modelli OBJ con voxelizzazione superficiale, senza dipendenze esterne. Non vengono ancora aggiunti IFC, scenari multiutente o separazione completa ngine/iewer/modules.
+- **Importazione**: il file viene letto nel browser, analizzato in src/import/objVoxelizer.ts e convertito in voxel con materiale selezionato. Il modello viene centrato e scalato per occupare l'80% della griglia.
+- **Limiti**: la voxelizzazione è superficiale (solo triangoli), non riempie l'interno del solido e non preserva unità o scala originale. I modelli complessi possono produrre risultati approssimati.

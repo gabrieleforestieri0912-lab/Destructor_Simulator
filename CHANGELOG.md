@@ -118,3 +118,9 @@
 - Simulator usa il servizio per aggiornare il pannello moduli.
 - Aggiunti test di integrazione (88 test totali).
 - Aggiornata la documentazione, incluso docs/decisioni.md.
+### Fase 13 — Importazione OBJ
+
+- Aggiunto src/import/objVoxelizer.ts: parser OBJ e voxelizzazione superficiale.
+- Aggiunto comando I per importare un modello OBJ nel mondo voxel.
+- Aggiunti test sull'importazione (92 test totali).
+- Aggiornata la documentazione, incluso docs/controlli.md e docs/decisioni.md.
