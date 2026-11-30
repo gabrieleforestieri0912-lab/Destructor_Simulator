@@ -32,6 +32,7 @@ export class Game {
     this.buildUndo = [];
     this.breakProgress = new Map();
     this.lastBreakKey = null;
+    this.handSwing = 0;
     this.inventoryItems = [1, 2, 3, 7, 11, 4, 5, 14];
     this.selectedSlot = 0;
     this.structuralView = false;
@@ -53,7 +54,7 @@ export class Game {
     this.setupPost();
 
     this.hud = new HUD();
-    this.hud.setInventoryItems(this.inventoryItems);
+    this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
     this.hud.setSelectedSlot(this.selectedSlot);
     this.audio = new AudioEngine();
     this.world = new VoxelWorld(this.scene, this.renderer);
@@ -271,7 +272,6 @@ export class Game {
     this.fx.clear();
     this.breakProgress.clear();
     this.lastBreakKey = null;
-    this.hud.setBreakProgress(0);
     // rimuovi i drop rimasti (geometria condivisa: non dispose)
     for (const d of this.drops) {
       this.scene.remove(d.mesh);
@@ -736,14 +736,15 @@ export class Game {
     this.hud.pulseCrosshair();
     if (hits < hardness) {
       this.breakProgress.set(key, hits);
-      this.hud.setBreakProgress(hits / hardness);
       return;
     }
     this.breakProgress.delete(key);
     this.lastBreakKey = null;
-    this.hud.setBreakProgress(0);
     this.world.set(hit.x, hit.y, hit.z, 0);
     this.score += 1;
+    this.inventory.set(m, (this.inventory.get(m) || 0) + 1);
+    this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
+    this.handSwing = 1;
   }
 
   selectSlot(index) {
@@ -997,7 +998,13 @@ export class Game {
       }
       this.camera.lookAt(p.x + dir.x * 2, p.y + 1.4, p.z + dir.z * 2);
     }
-    if (this.hand) this.hand.visible = this.cameraMode === 'first';
+    if (this.hand) {
+      this.hand.visible = this.cameraMode === 'first';
+      this.handSwing = Math.max(0, this.handSwing - dt * 4);
+      const s = this.handSwing;
+      this.hand.position.set(0.35 - s * 0.18, -0.35 - s * 0.12, -0.6 + s * 0.18);
+      this.hand.rotation.x = s * 0.9;
+    }
 
     // evidenziazione del blocco puntato
     if (!this.player.inVehicle && this.blockHighlight) {

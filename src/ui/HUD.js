@@ -54,18 +54,24 @@ export class HUD {
     this.loadingOverlay.classList.toggle('hidden', !show);
   }
 
-  setBreakProgress(value) {
-    const el = document.getElementById('break-fill');
-    if (!el) return;
-    el.style.width = Math.min(100, value * 100) + '%';
-  }
-
   setInventoryItems(items) {
     const slots = document.querySelectorAll('#inventory .inv-slot');
     slots.forEach((slot, i) => {
       const p = MAT_PROPS ? MAT_PROPS[items[i]] : null;
       slot.style.background = p ? '#' + p.color.toString(16).padStart(6, '0') : '#888';
       slot.title = p ? p.sound.toUpperCase() : '';
+    });
+  }
+
+  setInventoryCounts(items, inv) {
+    const slots = document.querySelectorAll('#inventory .inv-slot');
+    slots.forEach((slot, i) => {
+      const id = items[i];
+      const count = inv.get(id) || 0;
+      const p = MAT_PROPS ? MAT_PROPS[id] : null;
+      slot.style.background = p ? '#' + p.color.toString(16).padStart(6, '0') : '#888';
+      slot.textContent = count > 0 ? String(count) : '';
+      slot.title = (p ? p.sound.toUpperCase() : 'MATERIALE') + ' x' + count;
     });
   }
 

@@ -423,22 +423,6 @@ body,
   flex-direction: row;
   align-items: center;
 }
-#break-progress {
-  position: absolute;
-  left: 50%;
-  top: calc(50% + 18px);
-  transform: translateX(-50%);
-  width: 90px;
-  height: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 2px;
-  overflow: hidden;
-}
-#break-fill {
-  height: 100%;
-  width: 0;
-  background: #e07818;
-}
 #inventory .inv-slot.active {
   border-color: #e07818;
   box-shadow: 0 0 0 2px rgba(224, 120, 24, 0.5);
