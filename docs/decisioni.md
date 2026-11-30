@@ -93,3 +93,9 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **PDF**: il documento usa font standard (Helvetica e Helvetica-Bold), pagine A4, intestazioni, tabelle testuali e disclaimer. I caratteri oltre Latin-1 vengono sostituiti con ?; gli accenti italiani piu comuni restano leggibili.
 - **Separazione**: il modulo è puro e deterministico; src/ui/download.ts gestisce il salvataggio locale anche per i byte. Il pannello espone un callback aggiuntivo e non conosce il Simulator.
 - **Limiti**: il PDF è un report testuale semplice, senza grafici, immagini o firme digitali. Per analisi tabellari avanzate restano CSV e JSON.
+## Fase 10
+
+- **Ambito interpretato**: la Fase 10 aggiunge scenari locali e confronto, senza backend o sincronizzazione multiutente. Non vengono ancora aggiunti report XLSX, import IFC/OBJ o separazione completa ngine/iewer/modules.
+- **Persistenza**: gli scenari restano in memoria e non vengono scritti nel file .demoplan. Il limite è cinque scenari per sessione.
+- **Confronto**: il CSV di confronto usa separatore ;, BOM UTF-8 e include base, attuale e delta.
+- **Separazione parziale**: scenario.ts è puro e deterministico; il pannello espone callback e non conosce il Simulator.

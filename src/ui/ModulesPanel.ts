@@ -5,17 +5,20 @@ import { getLocale, t, type TranslationKey } from '../i18n';
 import type { EarthworksEstimate } from '../modules/earthworks';
 import type { DemolitionPlan } from '../modules/planning';
 import type { TrainingProgress, TrainingStepId } from '../modules/training';
-import type { WasteAudit } from '../modules/wasteAudit';
+import type { ScenarioSnapshot } from '../modules/scenario';
+import type { WasteAudit, WasteAuditRow } from '../modules/wasteAudit';
+import { MAX_SCENARIOS } from '../modules/scenario';
 
 export const MODULES_PANEL_TAG = 'demoplan-modules-panel';
 
-export type ModuleId = 'planning' | 'waste' | 'training' | 'earthworks';
+export type ModuleId = 'planning' | 'waste' | 'training' | 'earthworks' | 'scenarios';
 
 const MODULE_TABS: readonly { readonly id: ModuleId; readonly key: TranslationKey }[] = [
   { id: 'planning', key: 'module.tab.planning' },
   { id: 'waste', key: 'module.tab.waste' },
   { id: 'training', key: 'module.tab.training' },
   { id: 'earthworks', key: 'module.tab.earthworks' },
+  { id: 'scenarios', key: 'module.tab.scenarios' },
 ];
 
 const TRAINING_LABELS: Readonly<Record<TrainingStepId, TranslationKey>> = {
@@ -59,6 +62,9 @@ export class ModulesPanel extends LitElement {
     designLevelM: { type: Number, attribute: 'design-level-m' },
     designStepM: { type: Number, attribute: 'design-step-m' },
     canExport: { type: Boolean, attribute: 'can-export' },
+    canSaveScenario: { type: Boolean, attribute: 'can-save-scenario' },
+    scenarios: { attribute: false },
+    selectedScenarioId: { type: String, attribute: 'selected-scenario-id' },
   };
 
   static override styles = css`
@@ -184,6 +190,9 @@ export class ModulesPanel extends LitElement {
   designLevelM = 0;
   designStepM = 0;
   canExport = false;
+  canSaveScenario = false;
+  scenarios: ScenarioSnapshot[] = [];
+  selectedScenarioId: string | null = null;
 
   /** Callback imperativi: il pannello non conosce il Simulator. */
   onRefresh: (() => void) | null = null;
@@ -191,6 +200,10 @@ export class ModulesPanel extends LitElement {
   onExportCsv: ((module: ModuleId) => void) | null = null;
   onExportJson: (() => void) | null = null;
   onExportPdf: (() => void) | null = null;
+  onSaveScenario: (() => void) | null = null;
+  onDeleteScenario: ((id: string) => void) | null = null;
+  onSelectScenario: ((id: string | null) => void) | null = null;
+  onExportScenario: (() => void) | null = null;
 
   override render() {
     return html`
@@ -271,6 +284,8 @@ export class ModulesPanel extends LitElement {
         return this.renderTraining();
       case 'earthworks':
         return this.renderEarthworks();
+      case 'scenarios':
+        return this.renderScenarios();
     }
   }
 
@@ -328,7 +343,7 @@ export class ModulesPanel extends LitElement {
         </div>
       </div>
       ${this.audit.rows.map(
-        (row) => html`
+        (row: WasteAuditRow) => html`
           <div class="section">
             <div class="title">${row.name}</div>
             <div class="row">
@@ -418,6 +433,65 @@ export class ModulesPanel extends LitElement {
       </div>
       <div class="note">${this.earthworks.disclaimer}</div>
     `;
+  }
+  private renderScenarios() {
+    const selected = this.scenarios.find((scenario) => scenario.id === this.selectedScenarioId) ?? null;
+    return html`
+      <div class="section">
+        <button ?disabled=${!this.canSaveScenario || this.scenarios.length >= MAX_SCENARIOS} @click=${this.handleSaveScenario}>
+          ${t('module.scenario.save')}
+        </button>
+        <button ?disabled=${selected === null} @click=${this.handleExportScenario}>
+          ${t('module.scenario.export')}
+        </button>
+      </div>
+      ${
+        this.scenarios.length === 0
+          ? html`<div class="note">${t('module.scenario.empty')}</div>`
+          : this.scenarios.map(
+              (scenario) => html`
+                <div class="section">
+                  <button
+                    class=${scenario.id === this.selectedScenarioId ? 'active' : ''}
+                    @click=${() => this.handleSelectScenario(scenario.id)}
+                  >
+                    ${scenario.label}
+                  </button>
+                  <button @click=${() => this.handleDeleteScenario(scenario.id)}>${t('module.scenario.delete')}</button>
+                  <div class="row"><span>${t('module.scenario.captured')}</span><strong>${scenario.capturedAt}</strong></div>
+                </div>
+              `,
+            )
+      }
+      ${
+        selected === null
+          ? ''
+          : html`
+              <div class="section">
+                <div class="title">${t('module.scenario.comparison')}</div>
+                <div class="row"><span>${t('module.scenario.base')}</span><strong>${selected.label}</strong></div>
+              </div>
+            `
+      }
+      <div class="note">${t('module.scenario.disclaimer')}</div>
+    `;
+  }
+
+  private handleSaveScenario(): void {
+    if (!this.canSaveScenario) return;
+    this.onSaveScenario?.();
+  }
+
+  private handleSelectScenario(id: string): void {
+    this.onSelectScenario?.(id === this.selectedScenarioId ? null : id);
+  }
+
+  private handleDeleteScenario(id: string): void {
+    this.onDeleteScenario?.(id);
+  }
+
+  private handleExportScenario(): void {
+    this.onExportScenario?.();
   }
 }
 

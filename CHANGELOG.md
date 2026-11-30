@@ -100,3 +100,9 @@
 - Aggiunto downloadBytesFile in src/ui/download.ts.
 - Aggiunti test sul PDF (85 test totali).
 - Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.
+### Fase 10 — Scenari locali
+
+- Aggiunto src/modules/scenario.ts: istantanee e confronto tra scenari.
+- Aggiunta scheda **Scenari** nel pannello dei moduli, con salvataggio, selezione, eliminazione ed esportazione.
+- Aggiunti test sui moduli esistenti invariati (85 test totali).
+- Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.

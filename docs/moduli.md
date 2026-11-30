@@ -83,3 +83,12 @@ Il report è una fotografia del calcolo più recente. Dopo una modifica al mondo
 - Il pannello mostra l'ultimo calcolo: dopo una modifica al mondo va premuto **RICALCOLA**.
 - Sono disponibili report CSV e JSON; PDF/XLSX, import IFC/OBJ e scenari multiutente restano nelle fasi successive.
 - I moduli non modificano il mondo e non producono comandi reversibili.
+
+## Scenari locali
+
+src/modules/scenario.ts permette di salvare fino a cinque istantanee dei risultati correnti e di confrontarle con lo scenario attuale.
+
+- Ogni istantanea conserva totali di pianificazione, audit rifiuti e movimento terra, oltre alla quota di progetto e alla data.
+- La scheda **Scenari** del pannello moduli permette di salvare, selezionare, eliminare e esportare il confronto.
+- L'esportazione produce un CSV con base, attuale e delta per ogni voce principale.
+- Gli scenari sono in memoria: non vengono salvati nel file .demoplan e non sono sincronizzati tra utenti.

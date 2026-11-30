@@ -40,6 +40,13 @@ import {
 import { reportToPdf } from '../modules/pdfReport';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import {
+  MAX_SCENARIOS,
+  captureScenario,
+  compareScenarios,
+  scenarioComparisonToCsv,
+  type ScenarioSnapshot,
+} from '../modules/scenario';
+import {
   decodeProject,
   describeDecodeError,
   encodeProject,
@@ -144,6 +151,8 @@ export class Simulator {
   private modulesAudit: WasteAudit | null;
   private modulesTraining: TrainingProgress | null;
   private modulesEarthworks: EarthworksEstimate | null;
+  private scenarios: ScenarioSnapshot[];
+  private selectedScenarioId: string | null;
   private modulesDirty: boolean;
   private designLevelM: Meters;
   private modulesVisible: boolean;
@@ -211,6 +220,8 @@ export class Simulator {
     this.modulesAudit = null;
     this.modulesTraining = null;
     this.modulesEarthworks = null;
+    this.scenarios = [];
+    this.selectedScenarioId = null;
     this.modulesDirty = true;
     this.modulesVisible = false;
     this.designLevelM = meters(GROUND_LEVEL * VS);
@@ -260,6 +271,10 @@ export class Simulator {
     this.modulesPanel.onExportCsv = () => this.exportModuleReport('csv');
     this.modulesPanel.onExportJson = () => this.exportModuleReport('json');
     this.modulesPanel.onExportPdf = () => this.exportModuleReport('pdf');
+    this.modulesPanel.onSaveScenario = () => this.saveScenario();
+    this.modulesPanel.onDeleteScenario = (id) => this.deleteScenario(id);
+    this.modulesPanel.onSelectScenario = (id) => this.selectScenario(id);
+    this.modulesPanel.onExportScenario = () => this.exportScenarioComparison();
     this.syncToolPanel();
     this.syncModulesPanel();
     this.audio = new AudioEngine();
@@ -1019,6 +1034,9 @@ export class Simulator {
       this.modulesPanel.training = null;
       this.modulesPanel.earthworks = null;
       this.modulesPanel.canExport = false;
+      this.modulesPanel.canSaveScenario = false;
+      this.modulesPanel.scenarios = this.scenarios;
+      this.modulesPanel.selectedScenarioId = this.selectedScenarioId;
       return;
     }
     const plan = buildDemolitionPlan(survey);
@@ -1034,6 +1052,9 @@ export class Simulator {
     this.modulesPanel.training = training;
     this.modulesPanel.earthworks = earthworks;
     this.modulesPanel.canExport = true;
+    this.modulesPanel.canSaveScenario = true;
+    this.modulesPanel.scenarios = this.scenarios;
+    this.modulesPanel.selectedScenarioId = this.selectedScenarioId;
     this.designLevelM = earthworks.designLevelM;
     this.modulesPanel.designLevelM = earthworks.designLevelM;
   }
@@ -1055,7 +1076,7 @@ export class Simulator {
       this.hud.toast('NESSUN DATO DA ESPORTARE', 1500);
       return;
     }
-    const module = this.modulesPanel.activeModule;
+    const module = this.modulesPanel.activeModule === 'scenarios' ? 'planning' : this.modulesPanel.activeModule;
     const report = buildModuleReport({
       projectName: this.simName,
       softwareName: BRAND.name,
@@ -1087,6 +1108,57 @@ export class Simulator {
       this.hud.toast('REPORT ESPORTATO', 1200);
     } catch (error) {
       logger.error('esportazione report fallita', { error });
+      this.hud.toast('ESPORTAZIONE FALLITA', 2500);
+    }
+  }
+
+  private saveScenario(): void {
+    const plan = this.modulesPlan;
+    const audit = this.modulesAudit;
+    const earthworks = this.modulesEarthworks;
+    if (plan === null || audit === null || earthworks === null) {
+      this.hud.toast('NESSUN DATO DA SALVARE', 1500);
+      return;
+    }
+    if (this.scenarios.length >= MAX_SCENARIOS) {
+      this.hud.toast('LIMITE SCENARI RAGGIUNTO', 1500);
+      return;
+    }
+    const scenario = captureScenario(`Scenario ${this.scenarios.length + 1}`, plan, audit, earthworks);
+    this.scenarios = [...this.scenarios, scenario];
+    this.selectedScenarioId = scenario.id;
+    this.syncModulesPanel();
+    this.hud.toast('SCENARIO SALVATO', 1200);
+  }
+
+  private deleteScenario(id: string): void {
+    this.scenarios = this.scenarios.filter((scenario) => scenario.id !== id);
+    if (this.selectedScenarioId === id) this.selectedScenarioId = null;
+    this.syncModulesPanel();
+  }
+
+  private selectScenario(id: string | null): void {
+    this.selectedScenarioId = id;
+    this.syncModulesPanel();
+  }
+
+  private exportScenarioComparison(): void {
+    const selected = this.scenarios.find((scenario) => scenario.id === this.selectedScenarioId) ?? null;
+    const plan = this.modulesPlan;
+    const audit = this.modulesAudit;
+    const earthworks = this.modulesEarthworks;
+    if (selected === null || plan === null || audit === null || earthworks === null) {
+      this.hud.toast('NESSUN CONFRONTO DISPONIBILE', 1500);
+      return;
+    }
+    const current = captureScenario('Attuale', plan, audit, earthworks);
+    const comparison = compareScenarios(selected, current);
+    const text = scenarioComparisonToCsv(comparison);
+    try {
+      downloadTextFile(`confronto-scenari.csv`, text, 'text/csv;charset=utf-8');
+      this.hud.toast('CONFRONTO ESPORTATO', 1200);
+    } catch (error) {
+      logger.error('esportazione confronto fallita', { error });
       this.hud.toast('ESPORTAZIONE FALLITA', 2500);
     }
   }
