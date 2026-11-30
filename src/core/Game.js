@@ -1,0 +1,1159 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+import { VoxelWorld } from '../world/VoxelWorld.js';
+import { generateWorld } from '../world/worldgen.js';
+import { Player } from '../player/Player.js';
+import { ToolSystem, TOOL_INFO } from '../player/Tools.js';
+// Bulldozer rimosso per richiesta utente
+import { ParticleSystem } from '../fx/Particles.js';
+import { DebrisSystem } from '../fx/Debris.js';
+import { AudioEngine } from '../fx/AudioEngine.js';
+import { HUD } from '../ui/HUD.js';
+import { MAT, MAT_PROPS, soundOf } from '../world/materials.js';
+import { SPAWN, VS } from '../world/constants.js';
+
+export class Game {
+  constructor() {
+    this.canvas = document.getElementById('scene');
+    this.state = 'menu';
+    this.clock = new THREE.Clock();
+    this.score = 0;
+    this.milestones = new Set();
+    this.flashes = [];
+    this.shockwaves = [];
+    this.resetArmed = false;
+    this.resetTimer = null;
+    this.buildMode = false;
+    this.buildUndo = [];
+    this.structuralView = false;
+    this.structuralMarkers = [];
+    this.structuralTimer = 0;
+    this.dayTime = 0.25; // mezzogiorno
+    this.drops = [];
+    this.dropGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    this.dropShadowGeo = new THREE.CircleGeometry(0.11, 12);
+    this.inventory = new Map();
+    this.dropTimer = 0;
+    this.fpsTime = 0;
+    this.fpsFrames = 0;
+    this.hudTime = 0;
+    this.promptText = '';
+
+    this.setupRenderer();
+    this.setupScene();
+    this.setupPost();
+
+    this.hud = new HUD();
+    this.audio = new AudioEngine();
+    this.world = new VoxelWorld(this.scene, this.renderer);
+    this.renderRadius = 4;
+
+    // terreno rimosso: solo il mondo voxel (128x128) resta, sotto è vuoto (scavabile)
+    this.fx = new ParticleSystem(this.scene);
+    this.fx.setPixelRatio(this.renderer.getPixelRatio());
+    this.debris = new DebrisSystem(this.scene, this.world);
+    this.player = new Player(this.camera, this.world);
+    this.player.onFootstep = (mat) => this.audio.footstep(soundOf(mat));
+    this.tools = new ToolSystem({
+      game: this,
+      camera: this.camera,
+      player: this.player,
+      world: this.world,
+      scene: this.scene,
+      hud: this.hud,
+    });
+    // bulldozer rimosso
+
+    this.world.onDestroy = (ev) => this.handleDestroy(ev);
+    this.world.onCollapse = (ev) => this.handleCollapse(ev);
+
+    this.setupInput();
+    this.generate((Math.random() * 1e9) | 0);
+    this.player.updateCamera(0.016, false);
+    this.hud.setStats(0, 0, 0);
+
+    // evidenziazione del blocco puntato
+    const hlGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(VS * 1.02, VS * 1.02, VS * 1.02));
+    const hlMat = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.6,
+      depthTest: false,
+    });
+    this.blockHighlight = new THREE.LineSegments(hlGeo, hlMat);
+    this.blockHighlight.visible = false;
+    this.blockHighlight.renderOrder = 1000;
+    this.scene.add(this.blockHighlight);
+
+    // mano in prima persona
+    this.cameraMode = 'first';
+    const handGeo = new THREE.BoxGeometry(0.12, 0.12, 0.35);
+    const handMat = new THREE.MeshBasicMaterial({ color: 0xd9a066 });
+    this.hand = new THREE.Mesh(handGeo, handMat);
+    this.hand.position.set(0.35, -0.35, -0.6);
+    this.camera.add(this.hand);
+
+    this.animate = this.animate.bind(this);
+    requestAnimationFrame(this.animate);
+  }
+
+  // ------------------------------------------------------------- rendering
+
+  setupRenderer() {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+  }
+
+  setupScene() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xa9c1d8);
+    this.scene.fog = new THREE.Fog(0xc4d4e2, 42, 120);
+
+    this.camera = new THREE.PerspectiveCamera(
+      74,
+      window.innerWidth / window.innerHeight,
+      0.05,
+      500,
+    );
+    this.scene.add(this.camera);
+
+    // cielo fisico
+    const sky = new Sky();
+    sky.scale.setScalar(450);
+    this.sky = sky;
+    this.skyUniforms = sky.material.uniforms;
+    const u = sky.material.uniforms;
+    u.turbidity.value = 3.6;
+    u.rayleigh.value = 1.15;
+    u.mieCoefficient.value = 0.0025;
+    u.mieDirectionalG.value = 0.78;
+
+    const sun = new THREE.Vector3();
+    const phi = THREE.MathUtils.degToRad(90 - 43);
+    const theta = THREE.MathUtils.degToRad(38);
+    sun.setFromSphericalCoords(1, phi, theta);
+    u.sunPosition.value.copy(sun);
+    this.sunDir = sun.clone();
+    this.scene.add(sky);
+
+    // sole
+    const dir = new THREE.DirectionalLight(0xfff0da, 2.9);
+    dir.position.copy(sun).multiplyScalar(70).add(new THREE.Vector3(16, 0, 16));
+    dir.target.position.set(16, 0, 16);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(2048, 2048);
+    dir.shadow.camera.left = -24;
+    dir.shadow.camera.right = 24;
+    dir.shadow.camera.top = 24;
+    dir.shadow.camera.bottom = -24;
+    dir.shadow.camera.near = 1;
+    dir.shadow.camera.far = 160;
+    dir.shadow.bias = -0.0006;
+    dir.shadow.normalBias = 0.035;
+    this.scene.add(dir);
+    this.scene.add(dir.target);
+    this.sunLight = dir;
+
+    const hemi = new THREE.HemisphereLight(0xa8c8e8, 0x5b5346, 0.6);
+    this.hemiLight = hemi;
+    this.scene.add(hemi);
+
+    // stelle (visibili di notte)
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(1500 * 3);
+    for (let i = 0; i < 1500; i++) {
+      const r = 400;
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = Math.abs(r * Math.cos(phi)); // upper hemisphere
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 0.6,
+      transparent: true,
+      opacity: 0,
+      sizeAttenuation: false,
+      depthWrite: false,
+    });
+    this.stars = new THREE.Points(starGeo, starMat);
+    this.scene.add(this.stars);
+
+    // luna
+    const moonGeo = new THREE.SphereGeometry(6, 24, 16);
+    const moonMat = new THREE.MeshBasicMaterial({ color: 0xe8e8d0 });
+    this.moon = new THREE.Mesh(moonGeo, moonMat);
+    this.moon.visible = false;
+    this.scene.add(this.moon);
+
+    // luci interne
+    const lampPositions = [
+      [12.6, 5.35, 16.0],
+      [19.0, 5.35, 13.6],
+      [19.0, 5.35, 18.4],
+      [13.2, 8.75, 13.6],
+      [17.6, 8.75, 13.6],
+      [20.4, 8.75, 13.6],
+      [16.0, 8.75, 18.4],
+    ];
+    for (const [x, y, z] of lampPositions) {
+      const l = new THREE.PointLight(0xffd9a8, 5.5, 8.5, 2);
+      l.position.set(x, y, z);
+      this.scene.add(l);
+    }
+
+    // environment per riflessi PBR
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new RoomEnvironment();
+    this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    this.scene.environmentIntensity = 0.32;
+    pmrem.dispose();
+  }
+
+  setupPost() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer.setSize(w, h);
+
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.5, 0.92);
+    this.composer.addPass(this.bloom);
+
+    this.composer.addPass(new OutputPass());
+
+    this.smaa = new SMAAPass(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
+    this.composer.addPass(this.smaa);
+  }
+
+  onResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.composer.setPixelRatio(ratio);
+    this.composer.setSize(w, h);
+    if (this.smaa) this.smaa.setSize(w * ratio, h * ratio);
+    this.fx.setPixelRatio(ratio);
+  }
+
+  // --------------------------------------------------------------- mondo
+
+  generate(seed) {
+    generateWorld(this.world, seed);
+    this.player.teleport(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.yaw);
+    this.player.updateCamera(0.016, false);
+    this.score = 0;
+    this.player.hp = this.player.maxHp;
+    this.hud.setHealth(this.player.hp, this.player.maxHp);
+    this.milestones.clear();
+    this.debris.clear();
+    this.fx.clear();
+    this.tools.clearGrenades();
+    // rimuovi i drop rimasti (geometria condivisa: non dispose)
+    for (const d of this.drops) {
+      this.scene.remove(d.mesh);
+      this.scene.remove(d.shadow);
+      d.mesh.material.dispose();
+      d.shadow.material.dispose();
+    }
+    this.drops.length = 0;
+    this.inventory.clear();
+    this.hud.setInventory(this.inventory);
+    // bulldozer rimosso
+    this.clearStructuralMarkers();
+    this.clearEffects();
+    this.hud.setStats(0, 0, 0);
+  }
+
+  handleDestroy(ev) {
+    if (!ev.count) return;
+    this.score += ev.count * 10;
+
+    const mat = ev.removed.length >= 4 ? ev.removed[3] : MAT.CONCRETE;
+
+    this.debris.spawnVoxels(ev.removed, {
+      center: ev.kind === 'explosion' ? ev.center : null,
+      kind: ev.kind === 'explosion' ? 'explosion' : 'hit',
+      power: ev.kind === 'explosion' ? 1.25 : 0.55,
+    });
+
+    // drop materiali (1 su 8 voxel, max 60 in campo)
+    if ((!this.config || this.config.drops !== false) && ev.removed && ev.removed.length > 0) {
+      const step = Math.max(1, Math.floor(ev.removed.length / 4 / 8));
+      for (let k = 0; k < ev.removed.length; k += 4 * step) {
+        if (this.drops.length >= 60) break;
+        const vx = ev.removed[k];
+        const vy = ev.removed[k + 1];
+        const vz = ev.removed[k + 2];
+        const matId = ev.removed[k + 3];
+        const p = MAT_PROPS[matId] || null;
+        const color = p ? p.color : 0xaaaaaa;
+        const mesh = new THREE.Mesh(
+          this.dropGeo,
+          new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.55,
+            metalness: 0.15,
+            emissive: color,
+            emissiveIntensity: 0.25,
+          }),
+        );
+        mesh.castShadow = true;
+        const wx = (vx + 0.5) * VS;
+        const wz = (vz + 0.5) * VS;
+        // mai sotto la superficie: se il voxel era interrato, il cubetto appare sopra
+        const surface = this.world.surfaceTop(wx, wz);
+        const wy = Math.max((vy + 0.5) * VS + 0.24, surface + 0.18);
+        mesh.position.set(wx, wy, wz);
+        mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+        const shadow = new THREE.Mesh(
+          this.dropShadowGeo,
+          new THREE.MeshBasicMaterial({
+            color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false,
+          }),
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.set(wx, wy - 0.2, wz);
+        this.scene.add(mesh);
+        this.scene.add(shadow);
+        this.drops.push({
+          mesh, shadow, matId,
+          bob: Math.random() * Math.PI * 2,
+          life: 45,
+          velY: 1.4,          // piccola spinta iniziale verso l'alto
+          grounded: false,
+          restY: wy,
+        });
+      }
+    }
+
+    if (ev.kind === 'explosion') {
+      this.fx.dust(ev.center, 22, {
+        color: 0xc8bca7,
+        spread: 1.4,
+        speed: 2.4,
+        up: 2.2,
+        size: 0.55,
+        life: 1.5,
+        alpha: 0.5,
+      });
+      this.audio.impact(soundOf(mat), ev.center, 0.8);
+    } else if (ev.kind === 'plow') {
+      this.fx.dust(ev.center, 3, {
+        color: 0xb9ac96,
+        spread: 0.8,
+        speed: 1.2,
+        up: 0.8,
+        size: 0.3,
+        life: 0.7,
+        alpha: 0.3,
+      });
+    }
+
+    this.checkMilestones();
+  }
+
+  handleCollapse(ev) {
+    if (!ev.count) return;
+    if (this.config && this.config.collapses === false) return;
+    this.score += ev.count * 18;
+
+    const n = ev.count;
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    for (let k = 0; k < ev.removed.length; k += 4) {
+      sx += ev.removed[k];
+      sy += ev.removed[k + 1];
+      sz += ev.removed[k + 2];
+    }
+    const pos = new THREE.Vector3(
+      (sx / n + 0.5) * VS,
+      (sy / n + 0.5) * VS,
+      (sz / n + 0.5) * VS,
+    );
+
+    this.debris.spawnVoxels(ev.removed, { kind: 'collapse' });
+    this.fx.dust(pos, Math.min(46, 10 + n * 0.06), {
+      color: 0xc2b6a1,
+      spread: 2.6,
+      speed: 2.6,
+      up: 1.6,
+      size: 0.6,
+      life: 1.9,
+      alpha: 0.45,
+    });
+    this.audio.collapse(pos, n);
+    this.player.addShake(Math.min(0.65, n / 2200));
+
+    if (n > 500) this.hud.toast('CROLLO STRUTTURALE', 1500);
+    this.checkMilestones();
+  }
+
+  impact(hit, strength = 1, kind = 'hammer', mat) {
+    if (!hit || !hit.hit) return;
+    const m = mat ?? this.world.get(hit.x, hit.y, hit.z) ?? MAT.CONCRETE;
+    const p = new THREE.Vector3(
+      hit.point.x + hit.nx * 0.06,
+      hit.point.y + hit.ny * 0.06,
+      hit.point.z + hit.nz * 0.06,
+    );
+    this.audio.impact(soundOf(m), hit.point, strength);
+    this.fx.dust(p, kind === 'laser' ? 2 : 4, {
+      color: 0xc6b9a4,
+      spread: 0.25,
+      speed: 0.9,
+      up: 0.6,
+      size: 0.2,
+      life: 0.55,
+      alpha: 0.35,
+    });
+    if (kind === 'hammer') this.fx.sparks(p, 3, 2.2);
+    if (kind === 'laser') this.fx.sparks(p, 3, 1.5);
+  }
+
+  explode(pos, radius = 2.3, source = 'grenade') {
+    const count = this.world.destroySphere(pos, radius, { kind: 'explosion' }).count;
+
+    this.fx.explosion(pos, radius);
+    this.audio.explosion(pos);
+
+    const dist = this.camera.position.distanceTo(pos);
+    this.player.addShake(Math.max(0, 1.25 - dist * 0.09));
+
+    // danno da esplosione (scala con la sovrappressione)
+    if (!this.player.inVehicle && dist < radius * 1.6) {
+      const op = (radius * radius) / Math.max(0.36, dist * dist);
+      const damage = Math.min(80, 12 * op);
+      if (damage > 1) {
+        const hp = this.player.takeDamage(damage);
+        this.hud.setHealth(hp, this.player.maxHp);
+        if (hp <= 0) {
+          this.player.teleport(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.yaw);
+          this.player.hp = this.player.maxHp;
+          this.hud.setHealth(this.player.hp, this.player.maxHp);
+          this.hud.toast('SEI STATO UCCISO — RINASCI', 2500);
+        } else if (damage > 8) {
+          this.hud.toast('-' + Math.round(damage) + ' HP', 900);
+        }
+      }
+    }
+
+    const light = new THREE.PointLight(0xffb060, 180, 26, 2);
+    light.position.copy(pos);
+    this.scene.add(light);
+    this.flashes.push({ light, t: 0, life: 0.32, base: 180 });
+
+    const wave = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 18, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0xffb066,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    wave.position.copy(pos);
+    wave.scale.setScalar(0.2);
+    this.scene.add(wave);
+    this.shockwaves.push({ mesh: wave, t: 0, life: 0.5, radius });
+
+    this.tools.chainGrenades(pos, radius + 1.5);
+    this.checkMilestones();
+    return count;
+  }
+
+  checkMilestones() {
+    const p = this.world.percent;
+    for (const m of [25, 50, 75, 90, 100]) {
+      if (p >= m && !this.milestones.has(m)) {
+        this.milestones.add(m);
+        if (m === 100) {
+          this.hud.toast('DEMOLIZIONE COMPLETA — 100%', 4200);
+        } else {
+          this.hud.toast(`${m}% DISTRUTTO`, 2200);
+        }
+        this.audio.ui();
+      }
+    }
+  }
+
+  clearEffects() {
+    for (const f of this.flashes) this.scene.remove(f.light);
+    this.flashes.length = 0;
+    for (const s of this.shockwaves) {
+      this.scene.remove(s.mesh);
+      s.mesh.geometry.dispose();
+      s.mesh.material.dispose();
+    }
+    this.shockwaves.length = 0;
+  }
+
+  updateEffects(dt) {
+    for (let i = this.flashes.length - 1; i >= 0; i--) {
+      const f = this.flashes[i];
+      f.t += dt;
+      f.light.intensity = f.base * Math.max(0, 1 - f.t / f.life);
+      if (f.t >= f.life) {
+        this.scene.remove(f.light);
+        this.flashes.splice(i, 1);
+      }
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const s = this.shockwaves[i];
+      s.t += dt;
+      const k = s.t / s.life;
+      s.mesh.scale.setScalar(0.2 + k * s.radius * 1.8);
+      s.mesh.material.opacity = 0.42 * (1 - k);
+      if (s.t >= s.life) {
+        this.scene.remove(s.mesh);
+        s.mesh.geometry.dispose();
+        s.mesh.material.dispose();
+        this.shockwaves.splice(i, 1);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- input
+
+  setupInput() {
+    window.addEventListener('resize', () => this.onResize());
+
+    const gravitySlider = document.getElementById('cfg-gravity');
+    const gravityVal = document.getElementById('cfg-gravity-val');
+    if (gravitySlider && gravityVal) {
+      gravitySlider.addEventListener('input', () => { gravityVal.textContent = gravitySlider.value; });
+    }
+    const radiusSlider = document.getElementById('cfg-radius');
+    const radiusVal = document.getElementById('cfg-radius-val');
+    if (radiusSlider && radiusVal) {
+      radiusSlider.addEventListener('input', () => { radiusVal.textContent = radiusSlider.value; });
+    }
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      // leggi configurazione
+      const name = (document.getElementById('cfg-name')?.value || 'Simulazione').trim();
+      const seedInput = document.getElementById('cfg-seed')?.value;
+      const seed = seedInput ? (parseInt(seedInput, 10) | 0) : ((Math.random() * 1e9) | 0);
+      const quality = document.getElementById('cfg-quality')?.value || 'med';
+      const gravity = parseFloat(document.getElementById('cfg-gravity')?.value || '9.81');
+      const radius = parseInt(document.getElementById('cfg-radius')?.value || '4', 10);
+      const collapses = document.getElementById('cfg-collapses')?.checked ?? true;
+      const drops = document.getElementById('cfg-drops')?.checked ?? true;
+
+      this.simName = name;
+      this.config = { quality, gravity, radius, collapses, drops };
+      this.renderRadius = radius;
+      // applica gravità al giocatore
+      this.player.gravity = gravity;
+      // qualità: regola particelle/debris
+      if (quality === 'low') { /* i cap sono in constants; qui solo log */ }
+      document.title = name + ' — Destructor Simulator';
+      this.start(seed);
+    });
+    document.getElementById('btn-resume').addEventListener('click', () => this.resume());
+    document.getElementById('btn-regen').addEventListener('click', () => this.resetWorld());
+    const rdSlider = document.getElementById('rd-slider');
+    const rdVal = document.getElementById('rd-val');
+    if (rdSlider) {
+      rdSlider.addEventListener('input', () => {
+        this.renderRadius = +rdSlider.value;
+        if (rdVal) rdVal.textContent = rdSlider.value;
+      });
+    }
+    document.getElementById('overlay-pause').addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      this.resume();
+    });
+
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === this.canvas;
+      if (locked) {
+        if (this.state === 'paused' || this.state === 'menu') {
+          this.state = 'playing';
+          this.hud.hidePause();
+          this.hud.hideStart();
+          this.hud.showHUD();
+        }
+      } else if (this.state === 'playing') {
+        this.state = 'paused';
+        this.hud.showPause();
+        this.tools.useUp();
+        this.player.keys.clear();
+        this.audio.stopAll();
+      }
+    });
+
+    document.addEventListener('pointerlockerror', () => {
+      this.onLockFailed();
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (this.state !== 'playing') return;
+      const locked = document.pointerLockElement === this.canvas;
+      // senza pointer lock: guarda solo quando il cursore è sopra il canvas
+      if (!locked && e.target !== this.canvas) return;
+      this.player.look(e.movementX || 0, e.movementY || 0);
+      this.tools.onLook(e.movementX || 0, e.movementY || 0);
+    });
+
+    document.addEventListener('mousedown', (e) => {
+      const locked = document.pointerLockElement === this.canvas;
+      if (this.state !== 'playing') return;
+      // se il pointer lock non è disponibile, si gioca cliccando direttamente sul canvas
+      if (!locked && e.target !== this.canvas) return;
+      if (!locked) {
+        const now = performance.now();
+        if (!this._lockRetry || now - this._lockRetry > 1500) {
+          this._lockRetry = now;
+          this.requestLock();
+        }
+      }
+      if (e.button === 0) {
+        if (this.buildMode) this.placeBlock();
+        else this.breakBlock();
+      }
+    });
+
+    document.addEventListener('mouseup', (e) => {
+      if (e.button !== 0) return;
+      this.tools.useUp();
+    });
+
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('wheel', (e) => {
+      if (this.state !== 'playing' || this.player.inVehicle) return;
+      const next = (this.tools.active + (e.deltaY > 0 ? 1 : 6)) % 7;
+      this.tools.setTool(next);
+    }, { passive: true });
+
+    window.addEventListener('keydown', (e) => {
+      this.player.keys.add(e.code);
+      if (e.code === 'Space') e.preventDefault();
+      if (e.repeat) return;
+      if (this.state !== 'playing') return;
+
+      switch (e.code) {
+        case 'Digit1': this.tools.setTool(0); break;
+        case 'Digit2': this.tools.setTool(1); break;
+        case 'Digit3': this.tools.setTool(2); break;
+        case 'Digit4': this.tools.setTool(3); break;
+        case 'Digit5': this.tools.setTool(4); break;
+        case 'Digit6': this.tools.setTool(5); break;
+        case 'Digit7': this.tools.setTool(6); break;
+        // bulldozer rimosso
+        case 'KeyE':
+          // apri/chiudi inventario
+          const inv = document.getElementById('inventory');
+          if (inv) inv.classList.toggle('hidden');
+          break;
+        case 'KeyP': {
+          const modes = ['first', 'third', 'front'];
+          this.cameraMode = modes[(modes.indexOf(this.cameraMode) + 1) % modes.length];
+          this.hud.toast('VISTA: ' + this.cameraMode.toUpperCase(), 1400);
+          break;
+        }
+        case 'KeyV':
+          if (!this.player.inVehicle) {
+            const fly = this.player.toggleFly();
+            this.hud.toast(fly ? 'VOLO LIBERO ATTIVO' : 'VOLO DISATTIVATO', 1400);
+          }
+          break;
+        case 'KeyM': {
+          this.audio.setMuted(!this.audio.muted);
+          this.hud.toast(this.audio.muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO', 1200);
+          break;
+        }
+        case 'KeyC': {
+          this.buildMode = !this.buildMode;
+          this.hud.toast(this.buildMode ? 'MODALITÀ COSTRUZIONE' : 'MODALITÀ DEMOLIZIONE', 1400);
+          break;
+        }
+        case 'KeyZ': {
+          if (this.buildMode) this.undoBuild();
+          break;
+        }
+        case 'KeyS': {
+          if (e.ctrlKey) {
+            e.preventDefault();
+            this.saveWorld();
+          }
+          break;
+        }
+        case 'KeyO': {
+          if (e.ctrlKey) {
+            e.preventDefault();
+            this.loadWorldDialog();
+          }
+          break;
+        }
+        case 'KeyK': {
+          this.structuralView = !this.structuralView;
+          this.hud.toast(this.structuralView ? 'ANALISI STRUTTURALE ON' : 'ANALISI STRUTTURALE OFF', 1400);
+          if (!this.structuralView) this.clearStructuralMarkers();
+          else this.updateStructuralMarkers();
+          break;
+        }
+        case 'KeyH': this.hud.toggleHelp(); break;
+        case 'KeyR': this.armReset(); break;
+        default: break;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.player.keys.delete(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.player.keys.clear();
+      this.tools.useUp();
+    });
+  }
+
+  // bulldozer rimosso
+
+  breakBlock() {
+    const { origin, dir } = this.player.getRay();
+    const hit = this.world.raycast(origin, dir, 6);
+    if (!hit || !hit.hit) return;
+    const m = this.world.get(hit.x, hit.y, hit.z);
+    this.world.set(hit.x, hit.y, hit.z, 0);
+    this.score += 1;
+    this.hud.pulseCrosshair();
+    this.audio.init();
+    this.audio.impact('grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 1);
+  }
+
+  placeBlock() {
+    const { origin, dir } = this.player.getRay();
+    const hit = this.world.raycast(origin, dir, 30);
+    if (!hit || !hit.hit) return;
+    const nx = hit.nx > 0 ? 1 : hit.nx < 0 ? -1 : 0;
+    const ny = hit.ny > 0 ? 1 : hit.ny < 0 ? -1 : 0;
+    const nz = hit.nz > 0 ? 1 : hit.nz < 0 ? -1 : 0;
+    const vx = hit.x + nx;
+    const vy = hit.y + ny;
+    const vz = hit.z + nz;
+    if (!this.world.inBounds(vx, vy, vz)) return;
+    if (this.world.get(vx, vy, vz) !== 0) return;
+    const center = new THREE.Vector3((vx + 0.5) * VS, (vy + 0.5) * VS, (vz + 0.5) * VS);
+    if (center.distanceTo(this.player.pos) < 1.2) return;
+    if (this.world.set(vx, vy, vz, MAT.CONCRETE)) {
+      this.buildUndo.push({ x: vx, y: vy, z: vz });
+      if (this.buildUndo.length > 50) this.buildUndo.shift();
+      this.hud.toast('BLOCCO POSATO', 600);
+      this.audio.init();
+      this.audio.impact('stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
+    }
+  }
+
+  undoBuild() {
+    const last = this.buildUndo.pop();
+    if (!last) {
+      this.hud.toast('NIENTE DA ANNULLARE', 800);
+      return;
+    }
+    this.world.set(last.x, last.y, last.z, 0);
+    this.hud.toast('ANNULLATO', 600);
+  }
+
+  updateStructuralMarkers() {
+    this.clearStructuralMarkers();
+    const floating = this.world.findFloatingVoxels();
+    const cap = 300;
+    const step = Math.max(1, Math.ceil(floating.length / cap));
+    for (let i = 0; i < floating.length && this.structuralMarkers.length < cap; i += step) {
+      const idx = floating[i];
+      const y = Math.floor(idx / (128 * 128)); // PLANE = SX*SZ = 128*128
+      const r = idx - y * (128 * 128);
+      const z = Math.floor(r / 128);
+      const x = r - z * 128;
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.12, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xff3333, transparent: true, opacity: 0.7 }),
+      );
+      m.position.set((x + 0.5) * VS, (y + 0.5) * VS, (z + 0.5) * VS);
+      this.scene.add(m);
+      this.structuralMarkers.push(m);
+    }
+  }
+
+  clearStructuralMarkers() {
+    for (const m of this.structuralMarkers) {
+      this.scene.remove(m);
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    this.structuralMarkers.length = 0;
+  }
+
+  saveWorld() {
+    const blob = new Blob([JSON.stringify({ data: Array.from(this.world.data) })], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'destructor-map.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    this.hud.toast('MAPPA SALVATA', 1200);
+  }
+
+  loadWorldDialog() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json';
+    input.onchange = (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const json = JSON.parse(e.target.result);
+          const arr = new Uint8Array(json.data);
+          if (arr.length !== this.world.data.length) throw new Error('dimensioni non valide');
+          this.world.data.set(arr);
+          this.world.rebuildAll();
+          this.buildUndo = [];
+          this.clearStructuralMarkers();
+          this.hud.toast('MAPPA CARICATA', 1500);
+        } catch (err) {
+          this.hud.toast('ERRORE CARICAMENTO', 1500);
+        }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  }
+
+  updateDayNight() {
+    const t = this.dayTime;
+    // angolo del sole: 0..2π
+    const angle = t * Math.PI * 2 - Math.PI / 2; // 0 = alba (est)
+    const sunHeight = Math.sin(angle); // -1..1
+    const sunX = Math.cos(angle);
+
+    // posizione sole
+    const sunPos = new THREE.Vector3(sunX * 60, sunHeight * 60, 0.4 * 60);
+    if (this.sunLight) {
+      this.sunLight.position.copy(sunPos).add(new THREE.Vector3(16, 0, 16));
+      this.sunLight.target.position.set(16, 0, 16);
+      this.sunLight.intensity = Math.max(0.05, sunHeight * 2.9 + 0.3);
+    }
+    if (this.skyUniforms) {
+      this.skyUniforms.sunPosition.value.copy(sunPos.clone().normalize());
+    }
+
+    // stelle: visibili di notte
+    if (this.stars) {
+      const night = Math.max(0, -sunHeight);
+      this.stars.material.opacity = night * 0.9;
+      this.stars.rotation.y += 0.0001;
+    }
+
+    // luna: opposta al sole
+    if (this.moon) {
+      const moonVisible = sunHeight < 0.1;
+      this.moon.visible = moonVisible;
+      if (moonVisible) {
+        this.moon.position.set(-sunX * 50, -sunHeight * 50 + 20, -20);
+      }
+    }
+
+    // hemi light
+    if (this.hemiLight) {
+      const day = Math.max(0, sunHeight);
+      this.hemiLight.intensity = 0.2 + day * 0.5;
+      this.hemiLight.color.setHSL(0.6, 0.3, 0.3 + day * 0.4);
+    }
+
+    // sfondo/fog
+    const nightFactor = Math.max(0, -sunHeight);
+    const dayColor = new THREE.Color(0xa9c1d8);
+    const nightColor = new THREE.Color(0x0a0e1a);
+    this.scene.background = dayColor.clone().lerp(nightColor, nightFactor * 0.85);
+    if (this.scene.fog) {
+      const fogDay = new THREE.Color(0xc4d4e2);
+      const fogNight = new THREE.Color(0x0a0e1a);
+      this.scene.fog.color.copy(fogDay).lerp(fogNight, nightFactor * 0.85);
+    }
+  }
+
+  armReset() {
+    if (this.resetArmed) {
+      this.resetArmed = false;
+      if (this.resetTimer) clearTimeout(this.resetTimer);
+      this.resetWorld();
+      return;
+    }
+    this.resetArmed = true;
+    this.hud.toast('Premi R di nuovo per generare una nuova mappa', 2600);
+    this.resetTimer = setTimeout(() => {
+      this.resetArmed = false;
+    }, 3200);
+  }
+
+  start(seed) {
+    if (seed !== undefined) this.generate(seed);
+    this.audio.init();
+    this.audio.resume();
+    this.hud.hideStart();
+    this.hud.showHUD();
+    this.state = 'playing';
+    this.requestLock();
+  }
+
+  resume() {
+    this.audio.resume();
+    this.state = 'playing';
+    this.hud.hidePause();
+    this.requestLock();
+  }
+
+  requestLock() {
+    try {
+      const p = this.canvas.requestPointerLock();
+      if (p && p.then) {
+        p.then(() => { this._lockFailed = false; }).catch(() => this.onLockFailed());
+      }
+    } catch (e) {
+      this.onLockFailed();
+    }
+  }
+
+  onLockFailed() {
+    if (this._lockFailed) return;
+    this._lockFailed = true;
+    console.warn('[Destructor] pointer lock non disponibile: input tramite click sul canvas');
+    this.hud.toast('BLOCCO MOUSE NON ATTIVO — CLICCA SUL GIOCO PER GIOCARE', 3500);
+  }
+
+  resetWorld() {
+    const wasLocked = document.pointerLockElement === this.canvas;
+    this.state = 'loading';
+    this.hud.showLoading(true);
+    this.hud.hidePause();
+    setTimeout(() => {
+      this.generate((Math.random() * 1e9) | 0);
+      this.hud.showLoading(false);
+      if (wasLocked) {
+        this.state = 'playing';
+      } else {
+        this.state = 'paused';
+        this.hud.showPause();
+      }
+      this.hud.toast('NUOVO AMBIENTE GENERATO', 1800);
+    }, 40);
+  }
+
+  // ----------------------------------------------------------------- loop
+
+  update(dt) {
+    // ciclo giorno/notte (~5 minuti reali per ciclo)
+    this.dayTime = (this.dayTime + dt / 300) % 1;
+    this.updateDayNight();
+
+    this.player.update(dt);
+
+    // modalità camera
+    if (this.cameraMode !== 'first' && !this.player.inVehicle) {
+      const dir = new THREE.Vector3();
+      this.camera.getWorldDirection(dir);
+      const p = this.player.pos;
+      if (this.cameraMode === 'third') {
+        this.camera.position.set(p.x - dir.x * 4, p.y + 1.5, p.z - dir.z * 4);
+      } else {
+        this.camera.position.set(p.x + dir.x * 3, p.y + 1.7, p.z + dir.z * 3);
+      }
+      this.camera.lookAt(p.x + dir.x * 2, p.y + 1.4, p.z + dir.z * 2);
+    }
+    if (this.hand) this.hand.visible = this.cameraMode === 'first';
+
+    // evidenziazione del blocco puntato
+    if (!this.player.inVehicle && this.blockHighlight) {
+      const { origin, dir } = this.player.getRay();
+      const hit = this.world.raycast(origin, dir, 20);
+      if (hit && hit.hit) {
+        const cx = hit.x + 0.5;
+        const cy = hit.y + 0.5;
+        const cz = hit.z + 0.5;
+        this.blockHighlight.position.set(cx * VS, cy * VS, cz * VS);
+        this.blockHighlight.visible = true;
+        // colore in base al materiale
+        const matId = this.world.get(hit.x, hit.y, hit.z);
+        const p = MAT_PROPS[matId];
+        if (p) this.blockHighlight.material.color.setHex(p.color);
+      } else {
+        this.blockHighlight.visible = false;
+      }
+    } else if (this.blockHighlight) {
+      this.blockHighlight.visible = false;
+    }
+
+    this.tools.update(dt);
+    this.world.update(dt);
+    this.world.setRenderRadius(this.player.pos.x, this.player.pos.z, this.renderRadius);
+    this.debris.update(dt);
+    this.fx.update(dt);
+    this.updateEffects(dt);
+    this.audio.updateListener(this.camera);
+
+    if (this.structuralView) {
+      this.structuralTimer += dt;
+      if (this.structuralTimer > 1.0) {
+        this.structuralTimer = 0;
+        this.updateStructuralMarkers();
+      }
+    }
+
+    // drop materiali: cadono, rimbalzano sul terreno, fluttuano e si raccolgono per prossimità
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i];
+      d.life -= dt;
+      d.bob += dt * 3.0;
+      const half = 0.08;
+
+      if (!d.grounded) {
+        d.velY = Math.max(d.velY - 18 * dt, -4); // velocità massima per non attraversare i voxel
+        let ny = d.mesh.position.y + d.velY * dt;
+        const vxw = Math.floor(d.mesh.position.x / VS);
+        const vzw = Math.floor(d.mesh.position.z / VS);
+        const vyw = Math.floor((ny - half) / VS);
+        if (vyw < 0) {
+          ny = half; d.grounded = true; d.velY = 0; d.restY = ny;
+        } else if (this.world.solid(vxw, vyw, vzw)) {
+          ny = (vyw + 1) * VS + half; d.grounded = true; d.velY = 0; d.restY = ny;
+        }
+        d.mesh.position.y = ny;
+        d.mesh.rotation.y += dt * 3.0;
+        d.mesh.rotation.x += dt * 1.4;
+      } else {
+        // galleggia sopra la superficie
+        d.mesh.position.y = d.restY + 0.07 + Math.sin(d.bob) * 0.045;
+        d.mesh.rotation.y += dt * 1.2;
+      }
+      d.mesh.scale.setScalar(1 + Math.sin(d.bob * 2) * 0.1);
+      d.shadow.position.set(d.mesh.position.x, Math.max(d.restY - 0.2, 0.01), d.mesh.position.z);
+      d.shadow.material.opacity = d.grounded ? 0.3 : 0.16;
+
+      if (d.life <= 0) {
+        this.scene.remove(d.mesh);
+        this.scene.remove(d.shadow);
+        d.mesh.material.dispose();
+        d.shadow.material.dispose();
+        this.drops.splice(i, 1);
+        continue;
+      }
+      const dist = d.mesh.position.distanceTo(this.player.pos);
+      if (dist < 2.0) {
+        const cnt = (this.inventory.get(d.matId) || 0) + 1;
+        this.inventory.set(d.matId, cnt);
+        this.scene.remove(d.mesh);
+        this.scene.remove(d.shadow);
+        d.mesh.material.dispose();
+        d.shadow.material.dispose();
+        this.drops.splice(i, 1);
+        const p = MAT_PROPS[d.matId];
+        this.hud.toast('RACCOLTO: ' + (p ? p.sound.toUpperCase() : 'MATERIALE') + '  ×' + cnt, 900);
+        this.hud.setInventory(this.inventory);
+      }
+    }
+
+    this.hudTime += dt;
+    if (this.hudTime > 0.18) {
+      this.hudTime = 0;
+      this.hud.setStats(this.score, this.world.percent, this.world.destroyedCount);
+    }
+
+    // bulldozer rimosso: nessun prompt
+    if (this.promptText) {
+      this.promptText = '';
+      this.hud.setPrompt(null);
+    }
+  }
+
+  animate() {
+    requestAnimationFrame(this.animate);
+    const dt = Math.min(0.05, this.clock.getDelta());
+
+    if (this.state === 'menu') {
+      // mondo gira in background
+      const t = performance.now() * 0.0002;
+      const cx = 64, cz = 64, r = 58;
+      this.camera.position.set(cx + Math.cos(t) * r, 26, cz + Math.sin(t) * r);
+      this.camera.lookAt(cx, 12, cz);
+    }
+
+    if (this.state === 'playing') {
+      this.update(dt);
+    }
+
+    // minimappa
+    if (this.hud.minimapCanvas) {
+      const c = this.hud.minimapCanvas;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0b0d10';
+      ctx.fillRect(0, 0, c.width, c.height);
+      // world bounds (top-down)
+      const scale = c.width / 128;
+      // terreno reale (top layer)
+      for (let z = 0; z < 128; z++) {
+        for (let x = 0; x < 128; x++) {
+          // trova blocco più alto
+          let y = 47;
+          while (y >= 0 && this.world.get(x, y, z) === 0) y--;
+          const m = y >= 0 ? this.world.get(x, y, z) : 0;
+          ctx.fillStyle = m === 0 ? '#1a1a2a' : (m === 3 ? '#3a7a3a' : '#6a6a6a');
+          ctx.fillRect(x * scale, z * scale, Math.ceil(scale), Math.ceil(scale));
+        }
+      }
+      ctx.strokeStyle = '#3a4a5a';
+      ctx.strokeRect(0, 0, c.width, c.height);
+      // player
+      const px = this.player.pos.x * scale;
+      const pz = this.player.pos.z * scale;
+      ctx.fillStyle = '#ff6644';
+      ctx.beginPath();
+      ctx.arc(px, pz, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    this.composer.render();
+
+    this.fpsFrames++;
+    this.fpsTime += dt;
+    if (this.fpsTime >= 0.5) {
+      this.hud.setFps(this.fpsFrames / this.fpsTime);
+      this.fpsFrames = 0;
+      this.fpsTime = 0;
+    }
+  }
+}

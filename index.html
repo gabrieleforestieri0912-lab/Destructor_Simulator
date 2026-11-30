@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0d10" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b0d10'/%3E%3Cpath d='M6 24h20v3H6z' fill='%23e07818'/%3E%3Cpath d='M10 8h12v12H10z' fill='%238b9299'/%3E%3Cpath d='M14 4h4v4h-4z' fill='%23e07818'/%3E%3C/svg%3E"
+    />
+    <title>Destructor Simulator — Voxel Demolition</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+
+      <div id="hud" class="hidden">
+        <div id="objective" class="panel">
+          <div class="panel-label">DISTRUZIONE CASA</div>
+          <div class="objective-value"><span id="pct">0.0</span><small>%</small></div>
+          <div class="bar"><div id="bar-fill"></div></div>
+          <div class="objective-sub"><span id="score">0</span> PUNTI</div>
+        </div>
+
+        <div id="stats" class="panel">
+          <div class="stat-row"><span id="fps">60</span><span class="stat-label">FPS</span></div>
+          <div class="stat-row dim"><span id="voxels">0</span><span class="stat-label">CUBI DISTRUTTI</span></div>
+        </div>
+
+        <div id="minimap" class="panel">
+          <div class="panel-label">MINIMAPPA</div>
+          <canvas id="minimap-canvas" width="160" height="160"></canvas>
+        </div>
+
+        <div id="crosshair">
+          <div class="ch-dot"></div>
+          <div class="ch-line ch-t"></div>
+          <div class="ch-line ch-b"></div>
+          <div class="ch-line ch-l"></div>
+          <div class="ch-line ch-r"></div>
+        </div>
+
+        <div id="prompt" class="hidden"></div>
+        <div id="toast"></div>
+
+        <div id="health" class="panel">
+          <div class="health-label">VITA</div>
+          <div class="health-bar"><div id="health-fill"></div></div>
+          <span id="health-val">100</span>
+        </div>
+
+        <div id="inventory" class="panel">
+          <div class="panel-label">INVENTARIO</div>
+          <div class="inv-grid">
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+            <div class="inv-slot"></div>
+          </div>
+          <div class="panel-label" style="margin-top:8px">STRUMENTI</div>
+          <div class="inv-tools">
+            <div class="tool-slot">1 Mazza</div>
+            <div class="tool-slot">2 Trapano</div>
+            <div class="tool-slot">3 Granata</div>
+            <div class="tool-slot">4 Dinamite</div>
+            <div class="tool-slot">5 C4</div>
+            <div class="tool-slot">6 RPG</div>
+            <div class="tool-slot">7 Laser</div>
+          </div>
+        </div>
+
+        <div id="hotbar">
+          <div class="slot" data-slot="0">
+            <span class="key">1</span>
+            <span class="icon">M</span>
+            <span class="name">Mazza</span>
+          </div>
+          <div class="slot" data-slot="1">
+            <span class="key">2</span>
+            <span class="icon">T</span>
+            <span class="name">Trapano</span>
+          </div>
+          <div class="slot" data-slot="2">
+            <span class="key">3</span>
+            <span class="icon">E</span>
+            <span class="name">Granata</span>
+          </div>
+          <div class="slot" data-slot="3">
+            <span class="key">4</span>
+            <span class="icon">D</span>
+            <span class="name">Dinamite</span>
+          </div>
+          <div class="slot" data-slot="4">
+            <span class="key">5</span>
+            <span class="icon">C4</span>
+            <span class="name">C4</span>
+          </div>
+          <div class="slot" data-slot="5">
+            <span class="key">6</span>
+            <span class="icon">R</span>
+            <span class="name">RPG</span>
+          </div>
+          <div class="slot" data-slot="6">
+            <span class="key">7</span>
+            <span class="icon">L</span>
+            <span class="name">Laser</span>
+          </div>
+        </div>
+
+        <div id="vehicle-hud" class="panel hidden">
+          <div class="panel-label">BULLDOZER</div>
+          <div class="vehicle-speed"><span id="veh-speed">0</span><small> km/h</small></div>
+          <div class="vehicle-hint">E per scendere · W/S guida · A/D sterzo</div>
+        </div>
+
+        <div id="help" class="panel hidden">
+          <div class="panel-label">COMANDI</div>
+          <div class="help-grid">
+            <span>WASD</span><span>Movimento</span>
+            <span>Mouse</span><span>Mira</span>
+            <span>LMB</span><span>Usa strumento</span>
+            <span>1-7</span><span>Cambia strumento</span>
+            <span>RMB</span><span>Detona C4</span>
+            <span>E</span><span>Entra/esci bulldozer</span>
+            <span>Shift</span><span>Scatta</span>
+            <span>Spazio</span><span>Salta</span>
+            <span>V</span><span>Volo libero</span>
+            <span>R</span><span>Rigenera mappa</span>
+            <span>M</span><span>Muto</span>
+            <span>C</span><span>Costruzione on/off</span>
+            <span>Z</span><span>Annulla blocco</span>
+            <span>K</span><span>Analisi strutturale</span>
+            <span>Ctrl+S/O</span><span>Salva/carica mappa</span>
+            <span>Esc</span><span>Pausa</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-start" class="overlay">
+        <div class="overlay-inner start-inner">
+          <div class="eyebrow">SIMULATORE VOXEL — CONFIGURAZIONE</div>
+          <h1>DESTRUCTOR<em>SIMULATOR</em></h1>
+          <div class="config-grid">
+            <label>Nome simulazione
+              <input id="cfg-name" type="text" value="Simulazione 1" maxlength="40" />
+            </label>
+            <label>Seed mappa
+              <input id="cfg-seed" type="number" value="" placeholder="casuale" />
+            </label>
+            <label>Qualità
+              <select id="cfg-quality">
+                <option value="low">Bassa (più FPS)</option>
+                <option value="med" selected>Media</option>
+                <option value="high">Alta</option>
+              </select>
+            </label>
+            <label>Gravità (m/s²)
+              <input id="cfg-gravity" type="range" min="1" max="30" value="9.81" step="0.5" />
+              <span id="cfg-gravity-val">9.81</span>
+            </label>
+            <label>Raggio chunk
+              <input id="cfg-radius" type="range" min="2" max="8" value="4" step="1" />
+              <span id="cfg-radius-val">4</span>
+            </label>
+            <label class="chk">
+              <input id="cfg-collapses" type="checkbox" checked /> Crolli strutturali
+            </label>
+            <label class="chk">
+              <input id="cfg-drops" type="checkbox" checked /> Drop materiali
+            </label>
+          </div>
+          <button id="btn-start">AVVIA SIMULAZIONE</button>
+          <div class="fineprint">Cuffie consigliate · Meglio su desktop con GPU dedicata</div>
+        </div>
+      </div>
+
+      <div id="overlay-pause" class="overlay hidden">
+        <div class="overlay-inner pause-inner">
+          <div class="eyebrow">PAUSA</div>
+          <h2>Demolizione sospesa</h2>
+          <p>Clicca per riprendere la demolizione.</p>
+          <div class="help-grid pause-help">
+            <span>WASD</span><span>Movimento</span>
+            <span>Mouse</span><span>Mira</span>
+            <span>LMB</span><span>Usa strumento</span>
+            <span>1-7</span><span>Cambia strumento</span>
+            <span>RMB</span><span>Detona C4</span>
+            <span>E</span><span>Entra/esci bulldozer</span>
+            <span>Shift</span><span>Scatta</span>
+            <span>Spazio</span><span>Salta</span>
+            <span>V</span><span>Volo libero</span>
+            <span>R</span><span>Rigenera mappa</span>
+            <span>M</span><span>Muto</span>
+            <span>C</span><span>Costruzione on/off</span>
+            <span>Z</span><span>Annulla blocco</span>
+            <span>K</span><span>Analisi strutturale</span>
+            <span>Ctrl+S/O</span><span>Salva/carica mappa</span>
+            <span>Esc</span><span>Pausa</span>
+          </div>
+          <div class="render-dist">
+            <label>Chunk da caricare: <span id="rd-val">4</span></label>
+            <input type="range" id="rd-slider" min="1" max="8" value="4" />
+          </div>
+          <button id="btn-resume">RIPRENDI</button>
+          <button id="btn-regen" class="ghost">GENERA NUOVA MAPPA</button>
+        </div>
+      </div>
+
+      <div id="overlay-loading" class="overlay hidden">
+        <div class="overlay-inner loading-inner">
+          <div class="spinner"></div>
+          <div class="loading-text">GENERAZIONE AMBIENTE…</div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
