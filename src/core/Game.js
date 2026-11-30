@@ -721,7 +721,7 @@ export class Game {
     this.score += 1;
     this.hud.pulseCrosshair();
     this.audio.init();
-    this.audio.impact('grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 1);
+    this.audio.impact(soundOf(m) || 'grass', new THREE.Vector3((hit.x + 0.5), (hit.y + 0.5), (hit.z + 0.5)), 1);
   }
 
   placeBlock() {
@@ -1098,7 +1098,7 @@ export class Game {
       for (let z = 0; z < 128; z++) {
         for (let x = 0; x < 128; x++) {
           // trova blocco più alto
-          let y = SY - 1;
+          let y = Math.min(SY - 1, 24);
           while (y >= 0 && this.world.get(x, y, z) === 0) y--;
           const m = y >= 0 ? this.world.get(x, y, z) : 0;
           ctx.fillStyle = m === 0 ? '#1a1a2a' : (m === 3 ? '#3a7a3a' : '#6a6a6a');
