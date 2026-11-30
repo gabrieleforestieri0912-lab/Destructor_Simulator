@@ -72,3 +72,13 @@
 - I tasti di gioco vengono ignorati mentre un campo numerico ha il fuoco.
 - Aggiunti test su indagine, pianificazione, audit, formazione e movimento terra (74 test totali).
 - Aggiornata la documentazione, incluso `docs/moduli.md`.
+
+### Fase 7 — Report esportabili
+
+- Aggiunto `src/modules/report.ts`: report versionato con metadati, i quattro moduli e i disclaimer.
+- Aggiunta esportazione CSV della scheda attiva e JSON completo dal pannello dei moduli.
+- Aggiunto `src/ui/download.ts` per il salvataggio locale del file, senza servizi esterni.
+- I CSV usano separatore `;`, UTF-8 con BOM e protezione dei valori con separatori o virgolette; ogni file riporta i limiti dichiarati.
+- I nomi file sono normalizzati da progetto, modulo e data.
+- Aggiunti test sul report, sui CSV, sul JSON e sui nomi file (81 test totali).
+- Aggiornata la documentazione, incluso `docs/moduli.md` e `docs/decisioni.md`.

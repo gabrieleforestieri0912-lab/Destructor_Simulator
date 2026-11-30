@@ -1,6 +1,6 @@
 # Destructor Simulator — fase di transizione verso DemoPlan
 
-Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 6 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione, interfaccia localizzabile (italiano predefinito), strumenti tecnici neutri, comandi reversibili con registro operazioni e quattro moduli professionali di analisi.
+Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 7 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione, interfaccia localizzabile (italiano predefinito), strumenti tecnici neutri, comandi reversibili con registro operazioni, quattro moduli professionali di analisi e report esportabili in CSV/JSON.
 
 ## Avvio
 
@@ -61,6 +61,6 @@ Verifica completa:
 
 ## Stato della transizione
 
-I quattro moduli professionali sono ora disponibili come computi e pannelli operativi. Restano nelle fasi successive report PDF/XLSX, import IFC/OBJ, scenari multiutente e separazione completa `engine`/`viewer`/`modules`. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
+I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva e JSON completo. Restano nelle fasi successive report PDF/XLSX, import IFC/OBJ, scenari multiutente e separazione completa `engine`/`viewer`/`modules`. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
 Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`. Per comandi e undo: `docs/comandi.md`. Per i moduli professionali: `docs/moduli.md`.

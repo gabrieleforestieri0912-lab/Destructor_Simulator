@@ -24,6 +24,8 @@ Stato dopo la Fase 6: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 - `src/modules/wasteAudit.ts`: computo rifiuti per categoria di catalogo.
 - `src/modules/training.ts`: avanzamento dell'esercitazione, senza certificazione.
 - `src/modules/earthworks.ts`: taglio, riempimento e bilancio geometrico.
+- `src/modules/report.ts`: report versionato con metadati e export CSV/JSON.
+- `src/ui/download.ts`: salvataggio locale dei file di report.
 - `src/app/brand.ts`: identità DemoPlan configurabile.
 - `src/i18n/`: dizionari tipizzati e traduzione degli elementi `data-i18n`.
 - `src/fx/`: polvere, detriti e audio minimo.
@@ -34,4 +36,4 @@ Stato dopo la Fase 6: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 
 Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati con `ChunkMesher`. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 
-I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Game` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. Le fasi successive porteranno report PDF/XLSX, import IFC/OBJ, la separazione completa `engine`/`viewer`/`modules` e i worker. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.
+I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Game` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Le fasi successive porteranno report PDF/XLSX, import IFC/OBJ, la separazione completa `engine`/`viewer`/`modules` e i worker. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.

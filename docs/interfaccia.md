@@ -44,3 +44,5 @@ I messaggi tecnici e i log restano in italiano e fuori dal dizionario: in partic
 ## Framework UI
 
 La decisione è **Lit**, annotata in `docs/decisioni.md`. La dipendenza è stata aggiunta nella Fase 4 con il primo pannello `<demoplan-tool-panel>` (`src/ui/ToolPanel.ts`); la Fase 6 aggiunge `<demoplan-modules-panel>` (`src/ui/ModulesPanel.ts`). L'HUD resta imperativo e non è stato riscritto: Lit viene affiancato per i pannelli tecnici. Le proprietà reattive usano `static properties`, senza decorator né modifiche a `tsconfig.json`. Dettagli in `docs/strumenti.md` e `docs/moduli.md`.
+
+Il pannello dei moduli offre **ESPORTA CSV** per la scheda attiva e **ESPORTA JSON** per l'intero report. Il file viene creato localmente dal browser (`src/ui/download.ts`); non viene inviato nulla a servizi esterni.

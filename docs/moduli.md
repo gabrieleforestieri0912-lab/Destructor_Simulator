@@ -64,10 +64,21 @@ I codici rifiuto vuoti vengono conteggiati separatamente. Densità, percentuali,
 
 La quota viene limitata all'intervallo effettivamente scansionato. Il calcolo è geometrico: **non è un computo esecutivo di scavo** e non verifica stabilità, portanza o idoneità dei terreni.
 
+## Esportazione report
+
+I pulsanti **ESPORTA CSV** ed **ESPORTA JSON** inviano un file al browser senza servizi esterni.
+
+- **CSV**: esporta la scheda attiva, con separatore `;`, codifica UTF-8 con BOM (per l'apertura corretta in Excel), totale e nota. Il foglio contiene le colonne del modulo; i valori con separatori o virgolette sono protetti.
+- **JSON**: esporta tutti i moduli in un unico documento con `schemaVersion`, metadati (nome progetto, software, data ISO, dimensione voxel, griglia, area) e disclaimer.
+- Il nome file è composto da progetto, modulo e data, normalizzati in minuscolo con soli caratteri sicuri.
+- Ogni CSV riporta il disclaimer del modulo e il limite generale sui crolli BFS.
+
+Il report è una fotografia del calcolo più recente. Dopo una modifica al mondo premere **RICALCOLA** prima di esportare. Non viene prodotto alcun PDF o XLSX.
+
 ## Limiti comuni
 
 - I crolli restano una BFS sulla connessione a terra: non sono verifica strutturale.
 - Le stime usano valori predefiniti del catalogo, da verificare.
 - Il pannello mostra l'ultimo calcolo: dopo una modifica al mondo va premuto **RICALCOLA**.
-- Non sono ancora disponibili report PDF/XLSX, import IFC/OBJ o scenari multiutente.
+- Sono disponibili report CSV e JSON; PDF/XLSX, import IFC/OBJ e scenari multiutente restano nelle fasi successive.
 - I moduli non modificano il mondo e non producono comandi reversibili.

@@ -68,4 +68,13 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Formazione**: `src/modules/training.ts` misura solo i passaggi svolti nel simulatore (ispezione, registrazione, annulla/ripeti, controllo dei codici). Non valuta competenze, non certifica e non attesta conformità alla formazione di cantiere.
 - **Movimento terra**: `src/modules/earthworks.ts` confronta la superficie solida con una quota di progetto orizzontale e restituisce taglio, riempimento e bilancio netto. La quota viene limitata all'intervallo effettivamente scansionato; la densità predefinita è quella della categoria “Terra”. Non è un computo esecutivo né una verifica geotecnica.
 - **Interfaccia**: aggiunto il secondo web component Lit `<demoplan-modules-panel>` (`src/ui/ModulesPanel.ts`), aperto con `F`. Il pannello riceve dati già calcolati e non accede al mondo. La quota di progetto è modificabile dal pannello; mentre un campo numerico ha il fuoco, i tasti di gioco sono ignorati.
-- **Dichiarazioni**: tutti i moduli mantengono la formula “non verifica strutturale” per i crolli BFS e non usano “struttura verificata” o “sicuro”. I disclaimer sono parte dei risultati, non solo dell'interfaccia.
+- **Dichiarazioni**: tutti i moduli mantengono la formula "non verifica strutturale" per i crolli BFS e non usano "struttura verificata" o "sicuro". I disclaimer sono parte dei risultati, non solo dell'interfaccia.
+
+## Fase 7
+
+- **Ambito interpretato**: la Fase 7 aggiunge l'esportazione dei risultati in CSV e JSON senza nuove dipendenze. PDF e XLSX richiederebbero librerie aggiuntive e restano rinviati; l'utente può aprire il CSV in un foglio di calcolo.
+- **Formato CSV**: separatore `;` per l'uso con impostazioni italiane, UTF-8 con BOM per Excel, fine riga `CRLF`, valori con separatori o virgolette protetti. Ogni CSV contiene il disclaimer del modulo e il limite generale sui crolli BFS.
+- **Formato JSON**: un solo documento con `schemaVersion`, metadati, i quattro moduli e i disclaimer. È pensato per integrazioni e verifica, non come formato normativo.
+- **Separazione**: `src/modules/report.ts` è puro e deterministico; `src/ui/download.ts` è l'unico punto che crea il file nel browser. Il pannello espone due callback e non conosce il Game.
+- **Nomi file**: progetto, modulo e data ISO normalizzati in minuscolo; i caratteri accentati vengono traslitterati e i simboli sostituiti con `-`.
+- **Limite**: il report descrive l'ultimo calcolo. Non allega il progetto `.demoplan` e non ne verifica la coerenza con il file aperto.

@@ -18,16 +18,25 @@ import { HUD } from '../ui/HUD';
 import { requireElement } from '../ui/requireElement';
 import { ensureToolPanelRegistered, type ToolPanel } from '../ui/ToolPanel';
 import { ensureModulesPanelRegistered, type ModulesPanel } from '../ui/ModulesPanel';
+import { downloadTextFile } from '../ui/download';
+import { BRAND } from '../app/brand';
 import { logger } from './logger';
 import { ActionLog, type ActionKind, type ToolAction, type VoxelPosition } from './actionLog';
 import { CommandHistory, VoxelEditCommand } from './commands';
 import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
-import { estimateEarthworks } from '../modules/earthworks';
-import { buildDemolitionPlan } from '../modules/planning';
-import { evaluateTraining } from '../modules/training';
-import { buildWasteAudit } from '../modules/wasteAudit';
+import { estimateEarthworks, type EarthworksEstimate } from '../modules/earthworks';
+import { buildDemolitionPlan, type DemolitionPlan } from '../modules/planning';
+import { evaluateTraining, type TrainingProgress } from '../modules/training';
+import { buildWasteAudit, type WasteAudit } from '../modules/wasteAudit';
+import {
+  buildModuleReport,
+  reportFileName,
+  reportToCsv,
+  reportToJson,
+  type ReportFormat,
+} from '../modules/report';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import {
   decodeProject,
@@ -130,6 +139,10 @@ export class Game {
   private readonly toolPanel: ToolPanel;
   private readonly modulesPanel: ModulesPanel;
   private modulesSurvey: VoxelSurvey | null;
+  private modulesPlan: DemolitionPlan | null;
+  private modulesAudit: WasteAudit | null;
+  private modulesTraining: TrainingProgress | null;
+  private modulesEarthworks: EarthworksEstimate | null;
   private modulesDirty: boolean;
   private designLevelM: Meters;
   private modulesVisible: boolean;
@@ -193,6 +206,10 @@ export class Game {
     this.activeTool = DEFAULT_TOOL;
     this.actionLog = new ActionLog();
     this.modulesSurvey = null;
+    this.modulesPlan = null;
+    this.modulesAudit = null;
+    this.modulesTraining = null;
+    this.modulesEarthworks = null;
     this.modulesDirty = true;
     this.modulesVisible = false;
     this.designLevelM = meters(GROUND_LEVEL * VS);
@@ -239,6 +256,8 @@ export class Game {
     this.modulesPanel.designStepM = VS;
     this.modulesPanel.onRefresh = () => this.refreshModules(true);
     this.modulesPanel.onDesignLevelChange = (value) => this.setDesignLevel(value);
+    this.modulesPanel.onExportCsv = () => this.exportModuleReport('csv');
+    this.modulesPanel.onExportJson = () => this.exportModuleReport('json');
     this.syncToolPanel();
     this.syncModulesPanel();
     this.audio = new AudioEngine();
@@ -988,20 +1007,78 @@ export class Game {
   private syncModulesPanel(): void {
     const survey = this.modulesSurvey;
     if (survey === null) {
+      this.modulesPlan = null;
+      this.modulesAudit = null;
+      this.modulesTraining = null;
+      this.modulesEarthworks = null;
       this.modulesPanel.plan = null;
       this.modulesPanel.audit = null;
       this.modulesPanel.training = null;
       this.modulesPanel.earthworks = null;
+      this.modulesPanel.canExport = false;
       return;
     }
+    const plan = buildDemolitionPlan(survey);
     const audit = buildWasteAudit(survey);
-    this.modulesPanel.plan = buildDemolitionPlan(survey);
-    this.modulesPanel.audit = audit;
-    this.modulesPanel.training = evaluateTraining(this.actionLog.latest(), audit);
+    const training = evaluateTraining(this.actionLog.latest(), audit);
     const earthworks = estimateEarthworks(survey, this.designLevelM);
+    this.modulesPlan = plan;
+    this.modulesAudit = audit;
+    this.modulesTraining = training;
+    this.modulesEarthworks = earthworks;
+    this.modulesPanel.plan = plan;
+    this.modulesPanel.audit = audit;
+    this.modulesPanel.training = training;
     this.modulesPanel.earthworks = earthworks;
+    this.modulesPanel.canExport = true;
     this.designLevelM = earthworks.designLevelM;
     this.modulesPanel.designLevelM = earthworks.designLevelM;
+  }
+
+  /** Esporta il report del modulo corrente in CSV o l'intero set in JSON. */
+  private exportModuleReport(format: ReportFormat): void {
+    const survey = this.modulesSurvey;
+    const plan = this.modulesPlan;
+    const audit = this.modulesAudit;
+    const training = this.modulesTraining;
+    const earthworks = this.modulesEarthworks;
+    if (
+      survey === null ||
+      plan === null ||
+      audit === null ||
+      training === null ||
+      earthworks === null
+    ) {
+      this.hud.toast('NESSUN DATO DA ESPORTARE', 1500);
+      return;
+    }
+    const module = this.modulesPanel.activeModule;
+    const report = buildModuleReport({
+      projectName: this.simName,
+      softwareName: BRAND.name,
+      survey,
+      plan,
+      audit,
+      training,
+      earthworks,
+    });
+    const text = format === 'csv' ? reportToCsv(report, module) : reportToJson(report);
+    const mime =
+      format === 'csv'
+        ? 'text/csv;charset=utf-8'
+        : 'application/json;charset=utf-8';
+    try {
+      downloadTextFile(reportFileName(report, module, format), text, mime);
+      logger.info('report esportato', {
+        module,
+        format,
+        bytes: text.length,
+      });
+      this.hud.toast('REPORT ESPORTATO', 1200);
+    } catch (error) {
+      logger.error('esportazione report fallita', { error });
+      this.hud.toast('ESPORTAZIONE FALLITA', 2500);
+    }
   }
 
   private setDesignLevel(value: number): void {

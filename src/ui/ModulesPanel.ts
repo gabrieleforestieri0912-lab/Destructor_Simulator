@@ -58,6 +58,7 @@ export class ModulesPanel extends LitElement {
     earthworks: { attribute: false },
     designLevelM: { type: Number, attribute: 'design-level-m' },
     designStepM: { type: Number, attribute: 'design-step-m' },
+    canExport: { type: Boolean, attribute: 'can-export' },
   };
 
   static override styles = css`
@@ -109,6 +110,15 @@ export class ModulesPanel extends LitElement {
       flex-wrap: wrap;
       gap: 4px;
       margin: 8px 0;
+    }
+    .actions {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+    button[disabled] {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .section {
       padding: 6px 0;
@@ -173,10 +183,13 @@ export class ModulesPanel extends LitElement {
   earthworks: EarthworksEstimate | null = null;
   designLevelM = 0;
   designStepM = 0;
+  canExport = false;
 
   /** Callback imperativi: il pannello non conosce il Game. */
   onRefresh: (() => void) | null = null;
   onDesignLevelChange: ((value: number) => void) | null = null;
+  onExportCsv: ((module: ModuleId) => void) | null = null;
+  onExportJson: (() => void) | null = null;
 
   override render() {
     return html`
@@ -198,6 +211,14 @@ export class ModulesPanel extends LitElement {
             `,
           )}
         </div>
+        <div class="actions">
+          <button ?disabled=${!this.canExport} @click=${this.handleExportCsv}>
+            ${t('module.export.csv')}
+          </button>
+          <button ?disabled=${!this.canExport} @click=${this.handleExportJson}>
+            ${t('module.export.json')}
+          </button>
+        </div>
         ${this.renderContent()}
         <div class="disclaimer">${t('tool.panel.disclaimer')}</div>
       </div>
@@ -210,6 +231,16 @@ export class ModulesPanel extends LitElement {
 
   private handleRefresh(): void {
     this.onRefresh?.();
+  }
+
+  private handleExportCsv(): void {
+    if (!this.canExport) return;
+    this.onExportCsv?.(this.activeModule);
+  }
+
+  private handleExportJson(): void {
+    if (!this.canExport) return;
+    this.onExportJson?.();
   }
 
   private handleDesignChange(event: Event): void {

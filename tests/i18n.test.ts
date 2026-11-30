@@ -46,8 +46,10 @@ describe('i18n', () => {
   it('include le etichette dei moduli professionali', () => {
     expect(t('module.panel.title')).toBe('MODULI PROFESSIONALI');
     expect(t('module.tab.waste')).toBe('Audit rifiuti');
+    expect(t('module.export.csv')).toBe('ESPORTA CSV');
     setLocale('en');
     expect(t('module.tab.earthworks')).toBe('Earthworks');
+    expect(t('module.export.json')).toBe('EXPORT JSON');
     expect(t('help.modules')).toBe('Open/close professional modules');
   });
 

@@ -42,6 +42,8 @@ export const it = {
   'module.tab.training': 'Formazione',
   'module.tab.earthworks': 'Movimento terra',
   'module.refresh': 'RICALCOLA',
+  'module.export.csv': 'ESPORTA CSV',
+  'module.export.json': 'ESPORTA JSON',
   'module.empty': 'Nessun dato disponibile.',
   'module.phase': 'Fase',
   'module.quote': 'Quote',
