@@ -10,14 +10,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { VoxelWorld } from '../world/VoxelWorld.js';
 import { generateWorld } from '../world/worldgen.js';
 import { Player } from '../player/Player.js';
-import { ToolSystem, TOOL_INFO } from '../player/Tools.js';
 // Bulldozer rimosso per richiesta utente
 import { ParticleSystem } from '../fx/Particles.js';
 import { DebrisSystem } from '../fx/Debris.js';
 import { AudioEngine } from '../fx/AudioEngine.js';
 import { HUD } from '../ui/HUD.js';
 import { MAT, MAT_PROPS, soundOf } from '../world/materials.js';
-import { SPAWN, VS } from '../world/constants.js';
+import { SPAWN, VS, SY } from '../world/constants.js';
 
 export class Game {
   constructor() {
@@ -61,15 +60,6 @@ export class Game {
     this.debris = new DebrisSystem(this.scene, this.world);
     this.player = new Player(this.camera, this.world);
     this.player.onFootstep = (mat) => this.audio.footstep(soundOf(mat));
-    this.tools = new ToolSystem({
-      game: this,
-      camera: this.camera,
-      player: this.player,
-      world: this.world,
-      scene: this.scene,
-      hud: this.hud,
-    });
-    // bulldozer rimosso
 
     this.world.onDestroy = (ev) => this.handleDestroy(ev);
     this.world.onCollapse = (ev) => this.handleCollapse(ev);
@@ -273,7 +263,6 @@ export class Game {
     this.milestones.clear();
     this.debris.clear();
     this.fx.clear();
-    this.tools.clearGrenades();
     // rimuovi i drop rimasti (geometria condivisa: non dispose)
     for (const d of this.drops) {
       this.scene.remove(d.mesh);
@@ -485,7 +474,6 @@ export class Game {
     this.scene.add(wave);
     this.shockwaves.push({ mesh: wave, t: 0, life: 0.5, radius });
 
-    this.tools.chainGrenades(pos, radius + 1.5);
     this.checkMilestones();
     return count;
   }
@@ -611,7 +599,6 @@ export class Game {
       } else if (this.state === 'playing') {
         this.state = 'paused';
         this.hud.showPause();
-        this.tools.useUp();
         this.player.keys.clear();
         this.audio.stopAll();
       }
@@ -627,7 +614,6 @@ export class Game {
       // senza pointer lock: guarda solo quando il cursore è sopra il canvas
       if (!locked && e.target !== this.canvas) return;
       this.player.look(e.movementX || 0, e.movementY || 0);
-      this.tools.onLook(e.movementX || 0, e.movementY || 0);
     });
 
     document.addEventListener('mousedown', (e) => {
@@ -648,18 +634,7 @@ export class Game {
       }
     });
 
-    document.addEventListener('mouseup', (e) => {
-      if (e.button !== 0) return;
-      this.tools.useUp();
-    });
-
     document.addEventListener('contextmenu', (e) => e.preventDefault());
-
-    window.addEventListener('wheel', (e) => {
-      if (this.state !== 'playing' || this.player.inVehicle) return;
-      const next = (this.tools.active + (e.deltaY > 0 ? 1 : 6)) % 7;
-      this.tools.setTool(next);
-    }, { passive: true });
 
     window.addEventListener('keydown', (e) => {
       this.player.keys.add(e.code);
@@ -668,14 +643,6 @@ export class Game {
       if (this.state !== 'playing') return;
 
       switch (e.code) {
-        case 'Digit1': this.tools.setTool(0); break;
-        case 'Digit2': this.tools.setTool(1); break;
-        case 'Digit3': this.tools.setTool(2); break;
-        case 'Digit4': this.tools.setTool(3); break;
-        case 'Digit5': this.tools.setTool(4); break;
-        case 'Digit6': this.tools.setTool(5); break;
-        case 'Digit7': this.tools.setTool(6); break;
-        // bulldozer rimosso
         case 'KeyE':
           // apri/chiudi inventario
           const inv = document.getElementById('inventory');
@@ -740,7 +707,6 @@ export class Game {
 
     window.addEventListener('blur', () => {
       this.player.keys.clear();
-      this.tools.useUp();
     });
   }
 
@@ -1023,7 +989,6 @@ export class Game {
       this.blockHighlight.visible = false;
     }
 
-    this.tools.update(dt);
     this.world.update(dt);
     this.world.setRenderRadius(this.player.pos.x, this.player.pos.z, this.renderRadius);
     this.debris.update(dt);
@@ -1133,7 +1098,7 @@ export class Game {
       for (let z = 0; z < 128; z++) {
         for (let x = 0; x < 128; x++) {
           // trova blocco più alto
-          let y = 47;
+          let y = SY - 1;
           while (y >= 0 && this.world.get(x, y, z) === 0) y--;
           const m = y >= 0 ? this.world.get(x, y, z) : 0;
           ctx.fillStyle = m === 0 ? '#1a1a2a' : (m === 3 ? '#3a7a3a' : '#6a6a6a');

@@ -2,7 +2,7 @@
 // 1 voxel = 25 cm, quindi il mondo è 32 m x 12 m x 32 m.
 export const VS = 1.0;
 export const SX = 128;
-export const SY = 48;
+export const SY = 320;
 export const SZ = 128;
 export const CHUNK = 16;
 
@@ -13,7 +13,7 @@ export const GY = 10;
 export const MAX_DEBRIS = 2600;
 export const MAX_PARTICLES = 2200;
 
-export const SPAWN = { x: 64, y: 12, z: 64, yaw: 0.0 };
+export const SPAWN = { x: 64.5, y: 10, z: 64.5, yaw: 0.0 };
 
 // Area che contribuisce alla percentuale di distruzione (casa, auto,
 // recinzione, alberi del giardino). La terra non conta.
