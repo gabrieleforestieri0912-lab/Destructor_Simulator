@@ -16,8 +16,15 @@ import { DebrisSystem } from '../fx/Debris';
 import { AudioEngine } from '../fx/AudioEngine';
 import { HUD } from '../ui/HUD';
 import { requireElement } from '../ui/requireElement';
+import { logger } from './logger';
+import {
+  decodeProject,
+  describeDecodeError,
+  encodeProject,
+  isProjectFile,
+} from '../domain/projectFormat';
 import { MAT, MAT_PROPS, soundOf, type MaterialSound } from '../world/materials';
-import { GRID, GROUND_LEVEL, SPAWN, VS, SY } from '../world/constants';
+import { GRID, GROUND_LEVEL, GY, SPAWN, TARGET, VS, SY } from '../world/constants';
 
 type GameState = 'menu' | 'playing' | 'paused' | 'loading';
 type CameraMode = 'first' | 'third' | 'front';
@@ -412,6 +419,12 @@ export class Game {
 
   generate(seed: number): void {
     generateWorld(this.world, seed);
+    const targetTotal = this.world.countTargets();
+    logger.info('mondo generato', {
+      seed,
+      targetTotal,
+      voxelCount: this.world.data.length,
+    });
     this.player.teleport(SPAWN.x, SPAWN.y, SPAWN.z, SPAWN.yaw);
     this.player.updateCamera(0.016, false);
     this.score = 0;
@@ -434,7 +447,7 @@ export class Game {
     // bulldozer rimosso
     this.clearStructuralMarkers();
     this.clearEffects();
-    this.hud.setStats(0, 0, 0);
+    this.hud.setStats(this.score, this.world.percent, this.world.destroyedCount);
   }
 
   handleDestroy(ev: DestroyEvent): void {
@@ -976,20 +989,30 @@ export class Game {
   }
 
   saveWorld(): void {
-    const blob = new Blob([JSON.stringify({ data: Array.from(this.world.data) })], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'destructor-map.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    this.hud.toast('MAPPA SALVATA', 1200);
+    try {
+      const bytes = encodeProject(this.world.data, { grid: GRID, groundLevel: GY, target: TARGET });
+      const blob = new Blob([bytes], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'demoplan-progetto.demoplan';
+      a.click();
+      URL.revokeObjectURL(url);
+      logger.info('progetto salvato', {
+        bytes: bytes.length,
+        voxelCount: this.world.data.length,
+      });
+      this.hud.toast('PROGETTO SALVATO', 1200);
+    } catch (error) {
+      logger.error('salvataggio progetto fallito', { error });
+      this.hud.toast('SALVATAGGIO FALLITO', 2500);
+    }
   }
 
   loadWorldDialog(): void {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'application/json';
+    input.accept = '.demoplan,application/octet-stream,application/json';
     input.addEventListener('change', (ev) => {
       const target = ev.target;
       if (!(target instanceof HTMLInputElement)) return;
@@ -998,49 +1021,83 @@ export class Game {
       const reader = new FileReader();
       reader.addEventListener('load', (e) => {
         const result = e.target?.result;
-        if (typeof result !== 'string') {
+        if (!(result instanceof ArrayBuffer)) {
           this.hud.toast('FILE NON LEGGIBILE', 2000);
           return;
         }
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(result);
-        } catch {
-          this.hud.toast('JSON NON VALIDO', 2000);
-          return;
+        const bytes = new Uint8Array(result);
+        if (isProjectFile(bytes)) {
+          this.loadBinaryProject(bytes);
+        } else {
+          this.loadLegacyJson(bytes);
         }
-        if (!isSaveFile(parsed)) {
-          this.hud.toast('FORMATO MAPPA NON VALIDO', 2000);
-          return;
-        }
-        const data: unknown = parsed.data;
-        if (!Array.isArray(data)) {
-          this.hud.toast('DATI MAPPA NON VALIDI', 2000);
-          return;
-        }
-        const values: unknown[] = data;
-        if (values.length !== this.world.data.length) {
-          this.hud.toast('DIMENSIONI MAPPA NON VALIDE', 2000);
-          return;
-        }
-        const arr = new Uint8Array(values.length);
-        for (let i = 0; i < values.length; i++) {
-          const value = values[i];
-          if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 255) {
-            this.hud.toast('DATI MAPPA NON VALIDI', 2000);
-            return;
-          }
-          arr[i] = value;
-        }
-        this.world.data.set(arr);
-        this.world.rebuildAll();
-        this.buildUndo = [];
-        this.clearStructuralMarkers();
-        this.hud.toast('MAPPA CARICATA', 1500);
       });
-      reader.readAsText(file);
+      reader.readAsArrayBuffer(file);
     });
     input.click();
+  }
+
+  private loadBinaryProject(bytes: Uint8Array): void {
+    const decoded = decodeProject(bytes);
+    if (!decoded.ok) {
+      logger.warn('caricamento progetto rifiutato', { error: decoded.error });
+      this.hud.toast(describeDecodeError(decoded.error), 2500);
+      return;
+    }
+    const { header, data } = decoded.project;
+    if (
+      header.grid.sx !== GRID.sx ||
+      header.grid.sy !== GRID.sy ||
+      header.grid.sz !== GRID.sz ||
+      header.grid.voxelSizeM !== GRID.voxelSizeM
+    ) {
+      logger.warn('griglia del progetto non compatibile', { header: header.grid });
+      this.hud.toast('GRIGLIA PROGETTO NON COMPATIBILE', 2500);
+      return;
+    }
+    this.applyLoadedVoxels(data, 'progetto demoplan caricato');
+  }
+
+  private loadLegacyJson(bytes: Uint8Array): void {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      this.hud.toast('JSON NON VALIDO', 2000);
+      return;
+    }
+    if (!isSaveFile(parsed)) {
+      this.hud.toast('FORMATO MAPPA NON VALIDO', 2000);
+      return;
+    }
+    const values: unknown = parsed.data;
+    if (!Array.isArray(values) || values.length !== this.world.data.length) {
+      this.hud.toast('DIMENSIONI MAPPA NON VALIDE', 2000);
+      return;
+    }
+    const arr = new Uint8Array(values.length);
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i];
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 255) {
+        this.hud.toast('DATI MAPPA NON VALIDI', 2000);
+        return;
+      }
+      arr[i] = value;
+    }
+    logger.info('mappa legacy caricata', { voxelCount: arr.length });
+    this.applyLoadedVoxels(arr, 'mappa legacy caricata');
+  }
+
+  private applyLoadedVoxels(data: Uint8Array, message: string): void {
+    this.world.data.set(data);
+    const targetTotal = this.world.countTargets();
+    this.world.rebuildAll();
+    this.score = 0;
+    this.buildUndo = [];
+    this.clearStructuralMarkers();
+    this.hud.setStats(this.score, this.world.percent, this.world.destroyedCount);
+    logger.info(message, { voxelCount: data.length, targetTotal });
+    this.hud.toast('PROGETTO CARICATO', 1500);
   }
 
   updateDayNight(): void {

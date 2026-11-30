@@ -19,3 +19,14 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Rimozione anticipata di `Tools.js` e `Bulldozer.js`**: erano già orfani (nessun import da `Game.js`) e sono stati rimossi in anticipo rispetto alla Fase 3 per evitare di convertire a TypeScript codice morto. La Fase 3 introdurrà gli strumenti neutri richiesti.
 - **HUD**: è stato unificato l'aggiornamento dell'inventario in `setInventoryCounts`; i resti relativi a hotbar, armi, veicolo e vita del giocatore sono stati rimossi. Le chiamate obsolete in `Game` vengono eliminate durante la conversione a TypeScript.
 - **Accesso DOM**: introdotto `requireElement<T>(id)` con errore descrittivo, invece di `getElementById(...)!`.
+
+## Fase 2
+
+- **Ambito interpretato**: la Fase 2 raccoglie i difetti esplicitamente rimandati dalla conversione della Fase 1 — error boundary, log strutturato, formato binario e `countTargets`. L'interpretazione è prudente: non introduce nuove funzionalità professionali, che restano nelle fasi seguenti.
+- **Logging**: `src/core/logger.ts` registra eventi strutturati (livello, messaggio, contesto, timestamp ISO). Le chiavi sensibili (`token`, `password`, `authorization`, ecc.) sono sostituite con `[REDACTED]` prima della scrittura. Il sink predefinito usa `console`, ma i test iniettano un sink. La cronologia è limitata a 200 eventi.
+- **Error boundary**: i gestori globali di `error` e `unhandledrejection` sono installati prima della creazione del gioco. L'utente vede un pannello non bloccante in italiano con codice errore; stack, percorsi e dettagli interni restano solo nel log strutturato. Il messaggio dichiara esplicitamente che il software non è uno strumento di verifica strutturale.
+- **Formato progetto**: scelto un formato binario `.demoplan` versionato (magic `DEMOPLN1`, versione 1) con header esplicito (griglia, dimensione voxel, livello terreno, area di lavoro, numero voxel), corpo RLE (`u8` materiale + `u16` conteggio) e CRC-32. La decodifica non lancia eccezioni sui dati utente e restituisce codici di errore con messaggi italiani.
+- **Compatibilità**: il caricamento accetta ancora i vecchi file JSON legacy (`{ data: [...] }`), rilevati dall'assenza del magic. Il salvataggio produce solo `.demoplan`.
+- **Validazione all'apertura**: un progetto con griglia o dimensione voxel diverse da quelle attive viene rifiutato con messaggio specifico, invece di essere caricato in una griglia incompatibile.
+- **`countTargets`**: era definito ma mai chiamato, lasciando `targetTotal = 0` e la percentuale sempre a zero. Ora è invocato dopo la generazione del mondo e dopo ogni caricamento; la logica di conteggio è stata estratta in `src/world/targetCount.ts` come funzione pura testabile.
+- **Nessun numero magico**: il formato binario riceve griglia, livello terreno e area di lavoro da `GRID`, `GY` e `TARGET`; non duplica le costanti del mondo.

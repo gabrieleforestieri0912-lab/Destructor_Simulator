@@ -15,3 +15,5 @@
 | R | Rigenera mappa |
 | M | Muto |
 | Esc | Pausa |
+| Ctrl+S | Salva progetto `.demoplan` |
+| Ctrl+O | Carica progetto `.demoplan` o JSON legacy |

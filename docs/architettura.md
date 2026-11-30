@@ -1,9 +1,11 @@
 # Architettura
 
-Stato dopo la Fase 1: sorgenti `.ts`, configurazione strict, nessun file `.js` in `src/`.
+Stato dopo la Fase 2: sorgenti `.ts`, configurazione strict, nessun file `.js` in `src/`.
 
-- `src/main.ts`: bootstrap; espone `window.__destructor` solo in sviluppo.
+- `src/main.ts`: bootstrap; installa l'error boundary ed espone `window.__destructor` solo in sviluppo.
 - `src/core/Game.ts`: loop principale, input, camera, HUD e interazione con il mondo.
+- `src/core/logger.ts`: eventi strutturati con sanificazione dei dati sensibili.
+- `src/core/errorBoundary.ts`: gestori globali e pannello errore in italiano.
 - `src/world/VoxelWorld.ts`: storage voxel (`Uint8Array`), chunk mesh, raycast e supporto BFS.
 - `src/world/ChunkMesher.ts`: costruzione geometria dei chunk.
 - `src/world/worldgen.ts`: generazione pavimento erba + alberi con seed.
@@ -14,7 +16,9 @@ Stato dopo la Fase 1: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 - `src/fx/`: polvere, detriti e audio minimo.
 - `src/domain/units.ts`: grandezze SI con tipi branded.
 - `src/domain/materialCatalog.ts`: catalogo materiali e mapping esplicito dagli ID voxel.
+- `src/domain/projectFormat.ts`: formato `.demoplan` versionato con RLE e CRC-32.
+- `src/world/targetCount.ts`: conteggio puro dei voxel nell'area di lavoro.
 
 Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati con `ChunkMesher`. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 
-Le fasi successive introdurranno la separazione completa `engine`/`viewer`/`modules`, i worker e il formato progetto `.demoplan`.
+Le fasi successive introdurranno la separazione completa `engine`/`viewer`/`modules`, i worker e i formati di import/esport. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`.

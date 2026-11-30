@@ -3,6 +3,7 @@ import { CHUNK, GY, GRID, SX, SY, SZ, TARGET, VS } from './constants';
 import { MAT } from './materials';
 import { buildChunkGeometry, type VoxelReader } from './ChunkMesher';
 import { createSurfaceTextures } from './textures';
+import { countTargetVoxels } from './targetCount';
 
 const CX = Math.ceil(GRID.sx / GRID.chunk);
 const CY = Math.ceil(GRID.sy / GRID.chunk);
@@ -670,14 +671,7 @@ export class VoxelWorld implements VoxelReader {
   }
 
   countTargets(): number {
-    let total = 0;
-    for (let y = GY; y < SY; y++) {
-      for (let z = TARGET.z0; z <= TARGET.z1; z++) {
-        for (let x = TARGET.x0; x <= TARGET.x1; x++) {
-          if ((this.data[this.idx(x, y, z)] ?? 0) !== 0) total++;
-        }
-      }
-    }
+    const total = countTargetVoxels(this.data, TARGET, GRID, GY);
     this.targetTotal = total;
     this.destroyedTarget = 0;
     this.destroyedCount = 0;

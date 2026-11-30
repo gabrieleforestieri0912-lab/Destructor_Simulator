@@ -18,3 +18,13 @@
 - Rimossi gli script orfani `Tools.js` e `Bulldozer.js` e il codice HUD morto.
 - Aggiunti test su conversioni unità, catalogo e mapping materiali.
 - Aggiornata la documentazione in `docs/`.
+
+### Fase 2 — Robustezza, log strutturati e formato progetto
+
+- Aggiunto `src/core/logger.ts`: eventi strutturati con livelli, cronologia limitata e sanificazione delle chiavi sensibili.
+- Aggiunto `src/core/errorBoundary.ts`: gestori globali di `error`/`unhandledrejection` e pannello errore in italiano senza dettagli interni.
+- Aggiunto `src/domain/projectFormat.ts`: formato binario `.demoplan` versionato, RLE e CRC-32, con validazione senza eccezioni sui dati utente.
+- Salvataggio ora in `.demoplan`; caricamento compatibile anche con i vecchi file JSON.
+- Corretto `countTargets`: ora chiamato dopo generazione e caricamento, con logica estratta in `src/world/targetCount.ts`.
+- Aggiunti test su logger, error boundary, formato progetto e computo area di lavoro (29 test totali).
+- Aggiornata la documentazione, incluso `docs/robustezza.md`.

@@ -1,6 +1,6 @@
 # Destructor Simulator — fase di transizione verso DemoPlan
 
-Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. In questa fase (Fase 1) l'applicazione esistente resta funzionante, ma il codice sorgente è TypeScript strict e le grandezze fisiche sono in unità SI.
+Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 2 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori e salvataggio in formato binario versionato.
 
 ## Avvio
 
@@ -27,17 +27,19 @@ Verifica completa:
 | Salto / scatto / volo | Spazio / Shift / V |
 | Viste | P |
 | Pausa | Esc |
-| Salva mappa (legacy) | Ctrl+S |
-| Carica mappa (legacy) | Ctrl+O |
+| Salva progetto `.demoplan` | Ctrl+S |
+| Carica progetto `.demoplan` o JSON legacy | Ctrl+O |
 
 ## Struttura sorgente
 
+- `src/main.ts` — bootstrap con error boundary installato prima del gioco.
 - `src/core/Game.ts` — loop, input, camera, HUD, interazione.
-- `src/world/` — griglia voxel, mesher, materiali e generazione.
-- `src/player/` — controller prima persona (fino alla Fase 2).
+- `src/core/logger.ts`, `src/core/errorBoundary.ts` — log strutturati e avvisi all'utente.
+- `src/world/` — griglia voxel, mesher, materiali, generazione e computo area di lavoro.
+- `src/player/` — controller prima persona (fino alla Fase 4).
 - `src/fx/` — polvere, detriti e audio minimo.
 - `src/ui/` — HUD, tema e helper DOM.
-- `src/domain/` — unità SI e catalogo materiali.
+- `src/domain/` — unità SI, catalogo materiali e formato progetto.
 - `src/i18n/` — da introdurre nella Fase 3.
 
 ## Unità e dati
@@ -49,4 +51,6 @@ Verifica completa:
 
 ## Stato della transizione
 
-Le funzioni professionali (computo, scenari, report PDF/XLSX, import IFC/OBJ, formazione, movimento terra) sono implementate nelle fasi successive. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
+Le funzioni professionali (scenari, report PDF/XLSX, import IFC/OBJ, formazione, movimento terra) sono implementate nelle fasi successive. Il computo si limita al conteggio iniziale dei voxel nell'area di lavoro; il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
+
+Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`.

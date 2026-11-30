@@ -41,6 +41,46 @@ body,
   display: none !important;
 }
 
+/* ------------------------------------------------------- error boundary */
+
+.error-boundary {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 100;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 16px 20px;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.error-boundary strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--danger);
+}
+
+.error-boundary p {
+  margin-bottom: 12px;
+}
+
+.error-boundary button {
+  padding: 8px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
 /* ------------------------------------------------------------------ HUD */
 
 #hud {
