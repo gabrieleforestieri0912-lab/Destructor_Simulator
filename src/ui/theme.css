@@ -1,0 +1,25 @@
+/*
+ * Unica fonte della palette dell'interfaccia: nero e arancione.
+ * `npm run check:colors` vieta questi valori fuori da questo file e da theme.ts.
+ * Il mondo 3D resta escluso: usa i propri materiali PBR.
+ */
+:root {
+  --black: #000000;
+  --orange: #FF8000;
+
+  --bg: var(--black);
+  --panel: rgba(0, 0, 0, 0.72);
+  --panel-border: rgba(255, 255, 255, 0.1);
+  --text: #eef1f4;
+  --muted: #8b95a1;
+  --white: #fff;
+  --ink: #1a0d02;
+
+  --accent: var(--orange);
+  --accent-soft: rgba(255, 128, 0, 0.16);
+  --accent-light: #ff9b3d;
+  --accent-tint: #ffd6b0;
+
+  --danger: #ff3d2e;
+  --danger-strong: #ff1010;
+}

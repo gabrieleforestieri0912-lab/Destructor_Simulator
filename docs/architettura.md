@@ -13,6 +13,9 @@ Stato dopo la Fase 2: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 - `src/world/materials.ts`: ID materiali e proprietà di rendering/audio.
 - `src/player/Player.ts`: controller prima persona e collisioni AABB.
 - `src/ui/HUD.ts`: interfaccia e inventario; `src/ui/requireElement.ts` valida gli elementi DOM obbligatori.
+- `src/ui/theme.css`, `src/ui/theme.ts`: palette nero/arancione e variabili CSS.
+- `src/app/brand.ts`: identità DemoPlan configurabile.
+- `src/i18n/`: dizionari tipizzati e traduzione degli elementi `data-i18n`.
 - `src/fx/`: polvere, detriti e audio minimo.
 - `src/domain/units.ts`: grandezze SI con tipi branded.
 - `src/domain/materialCatalog.ts`: catalogo materiali e mapping esplicito dagli ID voxel.

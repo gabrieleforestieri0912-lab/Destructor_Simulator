@@ -16,7 +16,7 @@
 
       <div id="hud" class="hidden">
         <div id="objective" class="panel">
-          <div class="panel-label">DISTRUZIONE CASA</div>
+          <div class="panel-label" data-i18n="hud.objective">DISTRUZIONE CASA</div>
           <div class="objective-value"><span id="pct">0.0</span><small>%</small></div>
           <div class="bar"><div id="bar-fill"></div></div>
           <div class="objective-sub"><span id="score">0</span> PUNTI</div>
@@ -28,7 +28,7 @@
         </div>
 
         <div id="minimap" class="panel">
-          <div class="panel-label">MINIMAPPA</div>
+          <div class="panel-label" data-i18n="hud.minimap">MINIMAPPA</div>
           <canvas id="minimap-canvas" width="160" height="160"></canvas>
         </div>
 
@@ -50,7 +50,7 @@
         </div>
 
         <div id="inventory" class="panel">
-          <div class="panel-label">INVENTARIO</div>
+          <div class="panel-label" data-i18n="hud.inventory">INVENTARIO</div>
           <div class="inv-grid">
             <div class="inv-slot"></div>
             <div class="inv-slot"></div>
@@ -94,14 +94,14 @@
 
       <div id="overlay-start" class="overlay">
         <div class="overlay-inner start-inner">
-          <div class="eyebrow">DESTRUCTOR SIMULATOR</div>
+          <div class="eyebrow" data-i18n="brand.name">DemoPlan</div>
           <h1>Mondo voxel.<br /><em>Controllo totale.</em></h1>
-          <p class="subtitle">Configura la simulazione e inizia a costruire o demolire.</p>
-          <button id="btn-create">CREA SIMULAZIONE</button>
+          <p class="subtitle" data-i18n="app.subtitle">Pianificazione demolizioni, audit rifiuti e formazione</p>
+          <button id="btn-create" data-i18n="action.createProject">CREA PROGETTO</button>
           <div id="config-panel" class="hidden">
             <div class="config-sections">
               <section class="config-card">
-                <h3>GENERALE</h3>
+                <h3 data-i18n="section.general">GENERALE</h3>
                 <label>Nome simulazione
                   <input id="cfg-name" type="text" value="Simulazione 1" maxlength="40" />
                 </label>
@@ -110,7 +110,7 @@
                 </label>
               </section>
               <section class="config-card">
-                <h3>PRESTAZIONI</h3>
+                <h3 data-i18n="section.performance">PRESTAZIONI</h3>
                 <label>Qualità
                   <select id="cfg-quality">
                     <option value="low">Bassa (più FPS)</option>
@@ -124,7 +124,7 @@
                 </label>
               </section>
               <section class="config-card">
-                <h3>FISICA</h3>
+                <h3 data-i18n="section.physics">FISICA</h3>
                 <label>Gravità (m/s²)
                   <input id="cfg-gravity" type="range" min="1" max="30" value="9.81" step="0.5" />
                   <span id="cfg-gravity-val">9.81</span>
@@ -137,17 +137,17 @@
                 </label>
               </section>
             </div>
-            <button id="btn-start">AVVIA SIMULAZIONE</button>
+            <button id="btn-start" data-i18n="action.start">AVVIA PROGETTO</button>
           </div>
-          <div class="fineprint">Cuffie consigliate · Meglio su desktop con GPU dedicata</div>
+          <div class="fineprint" data-i18n="app.fineprint">Cuffie consigliate · Meglio su desktop con GPU dedicata</div>
         </div>
       </div>
 
       <div id="overlay-pause" class="overlay hidden">
         <div class="overlay-inner pause-inner">
-          <div class="eyebrow">PAUSA</div>
-          <h2>Demolizione sospesa</h2>
-          <p>Clicca per riprendere la demolizione.</p>
+          <div class="eyebrow" data-i18n="section.pause">PAUSA</div>
+          <h2 data-i18n="pause.title">Demolizione sospesa</h2>
+          <p data-i18n="pause.subtitle">Clicca per riprendere la demolizione.</p>
           <div class="help-grid pause-help">
             <span>WASD</span><span>Movimento</span>
             <span>Mouse</span><span>Mira</span>
@@ -169,15 +169,15 @@
             <label>Chunk da caricare: <span id="rd-val">4</span></label>
             <input type="range" id="rd-slider" min="1" max="8" value="4" />
           </div>
-          <button id="btn-resume">RIPRENDI</button>
-          <button id="btn-regen" class="ghost">GENERA NUOVA MAPPA</button>
+          <button id="btn-resume" data-i18n="action.resume">RIPRENDI</button>
+          <button id="btn-regen" class="ghost" data-i18n="action.regenerate">GENERA NUOVA MAPPA</button>
         </div>
       </div>
 
       <div id="overlay-loading" class="overlay hidden">
         <div class="overlay-inner loading-inner">
           <div class="spinner"></div>
-          <div class="loading-text">GENERAZIONE AMBIENTE…</div>
+          <div class="loading-text" data-i18n="status.loading">GENERAZIONE AMBIENTE…</div>
         </div>
       </div>
     </div>

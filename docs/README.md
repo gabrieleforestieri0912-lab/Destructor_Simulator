@@ -1,6 +1,6 @@
 # Destructor Simulator — fase di transizione verso DemoPlan
 
-Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 2 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori e salvataggio in formato binario versionato.
+Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 3 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione e interfaccia localizzabile (italiano predefinito).
 
 ## Avvio
 
@@ -14,6 +14,7 @@ Verifica completa:
 - `npm run lint`
 - `npm test`
 - `npm run build`
+- `npm run check:colors` verifica che la palette sia definita solo nei file del tema.
 
 ## Controlli correnti
 
@@ -40,7 +41,9 @@ Verifica completa:
 - `src/fx/` — polvere, detriti e audio minimo.
 - `src/ui/` — HUD, tema e helper DOM.
 - `src/domain/` — unità SI, catalogo materiali e formato progetto.
-- `src/i18n/` — da introdurre nella Fase 3.
+- `src/app/brand.ts` — nome DemoPlan configurabile e provvisorio.
+- `src/ui/theme.css`, `src/ui/theme.ts` — palette nero/arancione e variabili CSS.
+- `src/i18n/` — dizionari tipizzati italiano/inglese e applicazione `data-i18n`.
 
 ## Unità e dati
 
@@ -53,4 +56,4 @@ Verifica completa:
 
 Le funzioni professionali (scenari, report PDF/XLSX, import IFC/OBJ, formazione, movimento terra) sono implementate nelle fasi successive. Il computo si limita al conteggio iniziale dei voxel nell'area di lavoro; il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
-Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`.
+Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`.

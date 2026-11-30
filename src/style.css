@@ -1,13 +1,4 @@
-:root {
-  --bg: #0b0d10;
-  --panel: rgba(12, 15, 20, 0.72);
-  --panel-border: rgba(255, 255, 255, 0.1);
-  --text: #eef1f4;
-  --muted: #8b95a1;
-  --accent: #ff7a1a;
-  --accent-soft: rgba(255, 122, 26, 0.16);
-  --danger: #ff3d2e;
-}
+/* I colori sono definiti in `theme.css` (vedi `src/ui/theme.ts`). */
 
 * {
   box-sizing: border-box;
@@ -141,7 +132,7 @@ body,
   height: 100%;
   width: 0%;
   border-radius: 99px;
-  background: linear-gradient(90deg, #ff9b3d, var(--accent), #ff3d2e);
+  background: linear-gradient(90deg, var(--accent-light), var(--accent), var(--danger));
   box-shadow: 0 0 12px rgba(255, 122, 26, 0.55);
   transition: width 0.25s ease;
 }
@@ -214,7 +205,7 @@ body,
   height: 3px;
   margin: -1.5px 0 0 -1.5px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--white);
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
 }
 
@@ -287,7 +278,7 @@ body,
   border-radius: 10px;
   background: rgba(20, 24, 30, 0.9);
   border: 1px solid rgba(255, 122, 26, 0.35);
-  color: #fff;
+  color: var(--white);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -365,7 +356,7 @@ body,
 }
 
 .slot.active .name {
-  color: #ffd6b0;
+  color: var(--accent-tint);
 }
 
 .slot.active .key {
@@ -400,14 +391,14 @@ body,
 #health-fill {
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, #ff3a3a, #ff7a3a);
+  background: linear-gradient(90deg, var(--danger), var(--accent));
   transition: width 0.15s ease;
 }
 #health.low #health-fill {
-  background: linear-gradient(90deg, #ff2020, #ff5520);
+  background: linear-gradient(90deg, var(--danger-strong), var(--accent));
 }
 #health.critical #health-fill {
-  background: #ff1010;
+  background: var(--danger-strong);
   animation: healthPulse 0.6s ease-in-out infinite;
 }
 @keyframes healthPulse {
@@ -417,7 +408,7 @@ body,
 #health-val {
   font-size: 12px;
   font-weight: 800;
-  color: #ffd6b0;
+  color: var(--accent-tint);
   min-width: 28px;
   text-align: right;
 }
@@ -464,7 +455,7 @@ body,
   align-items: center;
 }
 #inventory .inv-slot.active {
-  border-color: #e07818;
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(224, 120, 24, 0.5);
 }
 #minimap {
@@ -508,7 +499,7 @@ body,
   justify-content: center;
   font-size: 11px;
   font-weight: 800;
-  color: #fff;
+  color: var(--white);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
@@ -546,7 +537,7 @@ body,
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   background: rgba(12, 15, 20, 0.7);
-  color: #fff;
+  color: var(--white);
   font-size: 13px;
 }
 .config-grid input[type="range"] {
@@ -691,8 +682,8 @@ button {
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: #1a0d02;
-  background: linear-gradient(180deg, #ffa64d, var(--accent));
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--accent-light), var(--accent));
   padding: 15px 34px;
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(255, 100, 0, 0.3);

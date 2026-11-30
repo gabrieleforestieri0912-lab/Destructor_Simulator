@@ -28,3 +28,13 @@
 - Corretto `countTargets`: ora chiamato dopo generazione e caricamento, con logica estratta in `src/world/targetCount.ts`.
 - Aggiunti test su logger, error boundary, formato progetto e computo area di lavoro (29 test totali).
 - Aggiornata la documentazione, incluso `docs/robustezza.md`.
+
+### Fase 3 — Tema, brand DemoPlan e i18n
+
+- Introdotti `src/ui/theme.css` e `src/ui/theme.ts` con palette nero `#000000` e arancione `#FF8000`; `src/style.css` usa solo variabili CSS.
+- Aggiunto `npm run check:colors` (incluso in build e CI), con verifica sia delle violazioni sia della presenza dei colori nei file consentiti. Il mondo 3D resta escluso dalla palette.
+- Aggiunto `src/app/brand.ts`: nome DemoPlan provvisorio e configurabile via `VITE_BRAND_NAME`.
+- Aggiunta infrastruttura i18n tipizzata in `src/i18n/` con italiano predefinito, inglese allineato e traduzione `data-i18n`.
+- Deciso l'uso di Lit come framework UI per i pannelli professionali (introduzione prevista in Fase 4), annotato in `docs/decisioni.md`.
+- Aggiunti test su brand, tema e i18n (37 test totali).
+- Aggiornata la documentazione, incluso `docs/interfaccia.md`.
