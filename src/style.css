@@ -383,6 +383,15 @@ body,
 }
 
 /* ------------------------------------------------------------- inventory */
+.start-inner .subtitle {
+  color: var(--muted);
+  max-width: 460px;
+  margin: 12px auto 24px;
+  font-size: 14px;
+}
+#config-panel {
+  margin-top: 18px;
+}
 #minimap {
   position: absolute;
   top: 12px;

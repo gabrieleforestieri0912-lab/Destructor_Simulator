@@ -558,6 +558,11 @@ export class Game {
       radiusSlider.addEventListener('input', () => { radiusVal.textContent = radiusSlider.value; });
     }
 
+    const btnCreate = document.getElementById('btn-create');
+    if (btnCreate) btnCreate.addEventListener('click', () => {
+      document.getElementById('config-panel').classList.remove('hidden');
+      btnCreate.classList.add('hidden');
+    });
     document.getElementById('btn-start').addEventListener('click', () => {
       // leggi configurazione
       const name = (document.getElementById('cfg-name')?.value || 'Simulazione').trim();
