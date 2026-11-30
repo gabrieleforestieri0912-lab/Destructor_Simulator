@@ -70,6 +70,7 @@ I pulsanti **ESPORTA CSV** ed **ESPORTA JSON** inviano un file al browser senza 
 
 - **CSV**: esporta la scheda attiva, con separatore `;`, codifica UTF-8 con BOM (per l'apertura corretta in Excel), totale e nota. Il foglio contiene le colonne del modulo; i valori con separatori o virgolette sono protetti.
 - **JSON**: esporta tutti i moduli in un unico documento con `schemaVersion`, metadati (nome progetto, software, data ISO, dimensione voxel, griglia, area) e disclaimer.
+- **PDF**: esporta tutti i moduli in un documento stampabile con tabelle e limiti dichiarati, senza dipendenze esterne.
 - Il nome file è composto da progetto, modulo e data, normalizzati in minuscolo con soli caratteri sicuri.
 - Ogni CSV riporta il disclaimer del modulo e il limite generale sui crolli BFS.
 

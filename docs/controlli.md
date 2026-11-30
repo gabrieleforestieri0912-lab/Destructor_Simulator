@@ -29,4 +29,4 @@ Il registro operazioni e la disponibilità di annulla/ripeti sono consultabili n
 
 I moduli professionali si aprono in basso a sinistra con `F`. Il pannello mostra il calcolo più recente: dopo una modifica al mondo premere **RICALCOLA**. La quota di progetto del modulo movimento terra è modificabile dal pannello; mentre il campo ha il fuoco, i tasti della simulazione non vengono eseguiti.
 
-**ESPORTA CSV** salva la scheda attiva, **ESPORTA JSON** salva tutti i moduli con metadati e disclaimer. I file vengono generati nel browser.
+**ESPORTA CSV** salva la scheda attiva, **ESPORTA JSON** salva tutti i moduli con metadati e disclaimer, **ESPORTA PDF** salva un report stampabile. I file vengono generati nel browser.

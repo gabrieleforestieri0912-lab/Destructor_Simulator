@@ -18,7 +18,7 @@ import { HUD } from '../ui/HUD';
 import { requireElement } from '../ui/requireElement';
 import { ensureToolPanelRegistered, type ToolPanel } from '../ui/ToolPanel';
 import { ensureModulesPanelRegistered, type ModulesPanel } from '../ui/ModulesPanel';
-import { downloadTextFile } from '../ui/download';
+import { downloadTextFile, downloadBytesFile } from '../ui/download';
 import { BRAND } from '../app/brand';
 import { logger } from './logger';
 import { ActionLog, type ActionKind, type ToolAction, type VoxelPosition } from './actionLog';
@@ -37,6 +37,7 @@ import {
   reportToJson,
   type ReportFormat,
 } from '../modules/report';
+import { reportToPdf } from '../modules/pdfReport';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import {
   decodeProject,
@@ -258,6 +259,7 @@ export class Simulator {
     this.modulesPanel.onDesignLevelChange = (value) => this.setDesignLevel(value);
     this.modulesPanel.onExportCsv = () => this.exportModuleReport('csv');
     this.modulesPanel.onExportJson = () => this.exportModuleReport('json');
+    this.modulesPanel.onExportPdf = () => this.exportModuleReport('pdf');
     this.syncToolPanel();
     this.syncModulesPanel();
     this.audio = new AudioEngine();
@@ -1036,8 +1038,8 @@ export class Simulator {
     this.modulesPanel.designLevelM = earthworks.designLevelM;
   }
 
-  /** Esporta il report del modulo corrente in CSV o l'intero set in JSON. */
-  private exportModuleReport(format: ReportFormat): void {
+  /** Esporta il report del modulo corrente in CSV, JSON o PDF. */
+  private exportModuleReport(format: ReportFormat | 'pdf'): void {
     const survey = this.modulesSurvey;
     const plan = this.modulesPlan;
     const audit = this.modulesAudit;
@@ -1069,6 +1071,13 @@ export class Simulator {
         ? 'text/csv;charset=utf-8'
         : 'application/json;charset=utf-8';
     try {
+      if (format === 'pdf') {
+        const bytes = reportToPdf(report);
+        downloadBytesFile(reportFileName(report, module, 'pdf'), bytes, 'application/pdf');
+        logger.info('report esportato', { module, format, bytes: bytes.length });
+        this.hud.toast('REPORT ESPORTATO', 1200);
+        return;
+      }
       downloadTextFile(reportFileName(report, module, format), text, mime);
       logger.info('report esportato', {
         module,

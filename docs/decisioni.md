@@ -86,3 +86,10 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Persistenza nel software**: il salvataggio usa il nome della simulazione e la quota di progetto corrente; il caricamento applica entrambi prima di ricostruire il mondo. La rigenerazione della mappa riporta la quota di progetto al livello del terreno, come per una nuova simulazione.
 - **Brand**: il titolo del documento usa il brand configurabile invece del vecchio nome hard-coded `Destructor Simulator`.
 - **Separazione parziale**: `projectFormat.ts` rimane senza dipendenze dal DOM e utilizzabile in worker; i metadati sono validati esplicitamente e non contengono dati voxel.
+
+## Fase 9
+
+- **Ambito interpretato**: la Fase 9 aggiunge l'esportazione in PDF senza dipendenze esterne, tramite un generatore minimo in src/modules/pdfReport.ts. Non introduce librerie PDF e non produce ancora XLSX, import IFC/OBJ o scenari multiutente.
+- **PDF**: il documento usa font standard (Helvetica e Helvetica-Bold), pagine A4, intestazioni, tabelle testuali e disclaimer. I caratteri oltre Latin-1 vengono sostituiti con ?; gli accenti italiani piu comuni restano leggibili.
+- **Separazione**: il modulo è puro e deterministico; src/ui/download.ts gestisce il salvataggio locale anche per i byte. Il pannello espone un callback aggiuntivo e non conosce il Simulator.
+- **Limiti**: il PDF è un report testuale semplice, senza grafici, immagini o firme digitali. Per analisi tabellari avanzate restano CSV e JSON.

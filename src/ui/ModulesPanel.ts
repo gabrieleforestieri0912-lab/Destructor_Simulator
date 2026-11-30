@@ -190,6 +190,7 @@ export class ModulesPanel extends LitElement {
   onDesignLevelChange: ((value: number) => void) | null = null;
   onExportCsv: ((module: ModuleId) => void) | null = null;
   onExportJson: (() => void) | null = null;
+  onExportPdf: (() => void) | null = null;
 
   override render() {
     return html`
@@ -218,6 +219,9 @@ export class ModulesPanel extends LitElement {
           <button ?disabled=${!this.canExport} @click=${this.handleExportJson}>
             ${t('module.export.json')}
           </button>
+          <button ?disabled=${!this.canExport} @click=${this.handleExportPdf}>
+            ${t('module.export.pdf')}
+          </button>
         </div>
         ${this.renderContent()}
         <div class="disclaimer">${t('tool.panel.disclaimer')}</div>
@@ -241,6 +245,11 @@ export class ModulesPanel extends LitElement {
   private handleExportJson(): void {
     if (!this.canExport) return;
     this.onExportJson?.();
+  }
+
+  private handleExportPdf(): void {
+    if (!this.canExport) return;
+    this.onExportPdf?.();
   }
 
   private handleDesignChange(event: Event): void {

@@ -46,6 +46,7 @@ export const en: Readonly<Record<TranslationKey, string>> = Object.freeze({
   'module.refresh': 'RECALCULATE',
   'module.export.csv': 'EXPORT CSV',
   'module.export.json': 'EXPORT JSON',
+  'module.export.pdf': 'EXPORT PDF',
   'module.empty': 'No data available.',
   'module.phase': 'Phase',
   'module.quote': 'Levels',

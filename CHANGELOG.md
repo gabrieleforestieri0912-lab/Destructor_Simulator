@@ -92,3 +92,11 @@
 - Il titolo del documento usa il brand configurabile invece del vecchio nome hard-coded.
 - Aggiunti test sul round-trip v2, sulla compatibilità v1 e sulla validazione dei metadati (84 test totali).
 - Aggiornata la documentazione, incluso `docs/robustezza.md` e `docs/decisioni.md`.
+
+### Fase 9 — Report PDF
+
+- Aggiunto src/modules/pdfReport.ts: generatore PDF minimo senza dipendenze esterne.
+- Aggiunto pulsante **ESPORTA PDF** nel pannello dei moduli.
+- Aggiunto downloadBytesFile in src/ui/download.ts.
+- Aggiunti test sul PDF (85 test totali).
+- Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.

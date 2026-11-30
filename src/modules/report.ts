@@ -15,7 +15,7 @@ const CSV_NOTE_LABEL = 'NOTA';
 const JSON_INDENT = 2;
 
 export type ReportModuleId = 'planning' | 'waste' | 'training' | 'earthworks';
-export type ReportFormat = 'csv' | 'json';
+export type ReportFormat = 'csv' | 'json' | 'pdf';
 
 export interface ReportMetadata {
   readonly projectName: string;

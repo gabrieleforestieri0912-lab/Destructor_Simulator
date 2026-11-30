@@ -44,6 +44,7 @@ export const it = {
   'module.refresh': 'RICALCOLA',
   'module.export.csv': 'ESPORTA CSV',
   'module.export.json': 'ESPORTA JSON',
+  'module.export.pdf': 'ESPORTA PDF',
   'module.empty': 'Nessun dato disponibile.',
   'module.phase': 'Fase',
   'module.quote': 'Quote',
