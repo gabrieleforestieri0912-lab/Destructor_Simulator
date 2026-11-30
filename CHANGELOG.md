@@ -49,3 +49,13 @@
 - Etichette da gioco sostituite con termini tecnici; rimossi i pannelli morti vita e bulldozer.
 - Aggiunti test su strumenti e registro operazioni (44 test totali).
 - Aggiornata la documentazione, incluso `docs/strumenti.md`.
+
+### Fase 5 — Comandi reversibili e undo
+
+- Aggiunto `src/core/commands.ts`: `VoxelEditCommand` e `CommandHistory` con stack undo/redo separati e limite di 50 comandi.
+- Collegati demolizione e posizionamento alla catena dei comandi; l'ID del comando è il numero di sequenza del registro operazioni.
+- Aggiunti `Ctrl+Z` (annulla), `Ctrl+Y` e `Ctrl+Shift+Z` (ripeti).
+- `undo` e `redo` sono tracciati nel registro operazioni e mostrati nel pannello Lit con le rispettive disponibilità.
+- Rimossa la vecchia pila `buildUndo`, non collegata a tasti e limitata al posizionamento.
+- Aggiunti test su comandi, cronologia e nuove chiavi i18n (52 test totali).
+- Aggiornata la documentazione, incluso `docs/comandi.md`.

@@ -19,7 +19,9 @@
 | M | Muto |
 | K | Mostra connessione a terra (non verifica strutturale) |
 | Esc | Pausa |
+| Ctrl+Z | Annulla l'ultimo comando |
+| Ctrl+Y / Ctrl+Shift+Z | Ripete l'ultimo comando annullato |
 | Ctrl+S | Salva progetto `.demoplan` |
 | Ctrl+O | Carica progetto `.demoplan` o JSON legacy |
 
-Il registro operazioni è consultabile nel pannello degli strumenti in basso a destra. La reversibilità delle operazioni non è ancora disponibile.
+Il registro operazioni e la disponibilità di annulla/ripeti sono consultabili nel pannello degli strumenti in basso a destra. L'undo è geometrico: ripristina i materiali dei voxel, non punteggio, inventario o crolli conseguenti.

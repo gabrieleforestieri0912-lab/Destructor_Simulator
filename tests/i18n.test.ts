@@ -35,6 +35,14 @@ describe('i18n', () => {
     expect(isTranslationKey('chiave.inesistente')).toBe(false);
   });
 
+  it('include le etichette di annullamento e ripetizione', () => {
+    expect(t('tool.undo')).toBe('Annulla');
+    expect(t('tool.redo')).toBe('Ripeti');
+    setLocale('en');
+    expect(t('tool.undo')).toBe('Undo');
+    expect(t('tool.redo')).toBe('Redo');
+  });
+
   it('non fallisce senza DOM', () => {
     expect(() => applyI18n()).not.toThrow();
   });

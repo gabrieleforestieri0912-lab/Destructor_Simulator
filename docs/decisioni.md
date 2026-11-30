@@ -48,3 +48,13 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Lit**: dipendenza aggiunta e primo web component `demoplan-tool-panel`. L'HUD imperativo resta invariato; Lit viene affiancato per i pannelli tecnici. Non si usano decorator TypeScript: le proprietà reattive sono dichiarate con `static properties`, evitando modifiche a `tsconfig.json`.
 - **Portata**: la demolizione e l'ispezione usano 6 m; il posizionamento conserva la portata legacy di 30 m per non alterare l'uso esistente. Entrambi i valori sono definiti in `src/domain/tools.ts` come `Meters`, non come numeri sparsi.
 - **Dichiarazione sui crolli**: ogni pannello e comando che parla di crolli usa "connessione a terra (BFS)" e dichiara che non è verifica strutturale. Non compare mai l'affermazione che la struttura sia verificata o sicura.
+
+## Fase 5
+
+- **Modello di comando**: scelto un Command minimo e reversibile in `src/core/commands.ts`, con coppie `before`/`after` per voxel. Alternativa scartata: salvare snapshot completi della griglia, troppo costosi (la griglia ha oltre 5 milioni di voxel).
+- **ID comando**: riusato il numero di sequenza del registro operazioni invece di introdurre un contatore parallelo. Comando e log restano così allineati senza duplicazione.
+- **Ambito dell'undo**: deliberatamente geometrico. Ripristina solo gli ID materiale dei voxel; non ripristina punteggio, inventario, contatori, detriti o crolli conseguenti. Presentarlo come ripristino completo sarebbe fuorviante per un software che non è verifica strutturale.
+- **Registro**: `undo` e `redo` sono tracciati come tipi di azione aggiuntivi (`ActionKind`), con i18n dedicata. Il pannello Lit mostra disponibilità di annulla/ripeti.
+- **Scorciatoie**: `Ctrl+Z` annulla, `Ctrl+Y` e `Ctrl+Shift+Z` ripetono. `Ctrl+Shift+Z` è stato aggiunto perché è la convenzione più diffusa, mantenendo `Ctrl+Y` per compatibilità.
+- **Livelli**: la vecchia pila `buildUndo` (solo posizionamento, non collegata a tasti) è stata rimossa. Non era reversibile in modo coerente e non tracciava la demolizione.
+- **Limite**: 50 comandi, lo stesso valore del registro operazioni, espresso come costante condivisa (`COMMAND_HISTORY_LIMIT = ACTION_HISTORY_LIMIT`).

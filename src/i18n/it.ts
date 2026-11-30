@@ -24,6 +24,9 @@ export const it = {
   'tool.panel.actions': 'REGISTRO OPERAZIONI',
   'tool.panel.empty': 'Nessuna operazione registrata.',
   'tool.panel.inspection': 'ISPEZIONE',
+  'tool.panel.history': 'COMANDI',
+  'tool.panel.undoHint': 'Ctrl+Z',
+  'tool.panel.redoHint': 'Ctrl+Y',
   'tool.panel.disclaimer': 'I crolli sono simulati solo come connessione BFS al terreno. DemoPlan non esegue verifica strutturale.',
   'tool.inspect': 'Ispezione',
   'tool.inspect.description': 'Legge materiale, posizione e massa stimata del voxel puntato, senza modificarlo.',
@@ -31,12 +34,15 @@ export const it = {
   'tool.demolish.description': 'Rimuove progressivamente il voxel puntato e registra l’operazione.',
   'tool.place': 'Posizionamento',
   'tool.place.description': 'Posiziona il materiale selezionato sulla faccia puntata.',
+  'tool.undo': 'Annulla',
+  'tool.redo': 'Ripeti',
   'help.selectTool': 'Seleziona strumento',
   'help.demolish': 'Demolizione (strumento 2)',
   'help.place': 'Posizionamento (strumento 3)',
   'help.inspect': 'Ispezione (strumento 1)',
   'help.inventory': 'Catalogo materiali',
   'help.groundConnection': 'Connessione a terra (non verifica strutturale)',
+  'help.undoRedo': 'Annulla / ripeti comando',
 } as const;
 
 export type TranslationKey = keyof typeof it;

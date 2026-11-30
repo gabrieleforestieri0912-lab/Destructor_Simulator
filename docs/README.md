@@ -1,6 +1,6 @@
 # Destructor Simulator — fase di transizione verso DemoPlan
 
-Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 4 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione, interfaccia localizzabile (italiano predefinito) e strumenti tecnici neutri con registro operazioni.
+Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 5 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione, interfaccia localizzabile (italiano predefinito), strumenti tecnici neutri e comandi reversibili con registro operazioni.
 
 ## Avvio
 
@@ -30,6 +30,7 @@ Verifica completa:
 | Viste | P |
 | Pausa | Esc |
 | Connessione a terra (non verifica strutturale) | K |
+| Annulla / ripeti comando | Ctrl+Z / Ctrl+Y |
 | Salva progetto `.demoplan` | Ctrl+S |
 | Carica progetto `.demoplan` o JSON legacy | Ctrl+O |
 
@@ -39,6 +40,7 @@ Verifica completa:
 - `src/core/Game.ts` — loop, input, camera, HUD, interazione.
 - `src/core/logger.ts`, `src/core/errorBoundary.ts` — log strutturati e avvisi all'utente.
 - `src/core/actionLog.ts` — registro operazioni con sequenza e timestamp ISO.
+- `src/core/commands.ts` — comandi voxel reversibili e cronologia undo/redo.
 - `src/world/` — griglia voxel, mesher, materiali, generazione e computo area di lavoro.
 - `src/player/` — controller prima persona.
 - `src/fx/` — polvere, detriti e audio minimo.
@@ -59,4 +61,4 @@ Verifica completa:
 
 Le funzioni professionali (scenari, report PDF/XLSX, import IFC/OBJ, formazione, movimento terra) sono implementate nelle fasi successive. Il computo si limita al conteggio iniziale dei voxel nell'area di lavoro; il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
-Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`.
+Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`. Per comandi e undo: `docs/comandi.md`.

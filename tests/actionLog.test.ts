@@ -28,6 +28,13 @@ describe('registro operazioni', () => {
     expect(log.latest(0)).toEqual([]);
   });
 
+  it('traccia anche annullamento e ripetizione', () => {
+    const log = new ActionLog();
+    log.record({ tool: 'undo', materialId: 4, voxel: { x: 1, y: 0, z: 0 } }, now);
+    log.record({ tool: 'redo', materialId: 4, voxel: { x: 1, y: 0, z: 0 } }, now);
+    expect(log.latest().map((action) => action.tool)).toEqual(['redo', 'undo']);
+  });
+
   it('limita la cronologia e azzera la sequenza su clear', () => {
     const log = new ActionLog();
     for (let i = 0; i < ACTION_HISTORY_LIMIT + 5; i++) {

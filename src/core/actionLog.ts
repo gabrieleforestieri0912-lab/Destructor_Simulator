@@ -3,6 +3,9 @@ import type { ToolId } from '../domain/tools';
 /** Numero massimo di operazioni conservate nel registro in memoria. */
 export const ACTION_HISTORY_LIMIT = 50;
 
+/** Operazione tracciata: strumento applicato, annullamento o ripetizione. */
+export type ActionKind = ToolId | 'undo' | 'redo';
+
 export interface VoxelPosition {
   readonly x: number;
   readonly y: number;
@@ -10,7 +13,7 @@ export interface VoxelPosition {
 }
 
 export interface ToolActionInput {
-  readonly tool: ToolId;
+  readonly tool: ActionKind;
   readonly materialId: number;
   readonly voxel: VoxelPosition;
 }
@@ -22,8 +25,8 @@ export interface ToolAction extends ToolActionInput {
 }
 
 /**
- * Registro diacronico delle operazioni. Non è ancora un sistema undo:
- * la reversibilità vera sarà introdotta nella fase seguente.
+ * Registro diacronico delle operazioni. Affianca la catena dei comandi:
+ * ogni annullamento o ripetizione viene tracciato con il suo ID progressivo.
  */
 export class ActionLog {
   private readonly entries: ToolAction[] = [];

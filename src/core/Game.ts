@@ -18,7 +18,8 @@ import { HUD } from '../ui/HUD';
 import { requireElement } from '../ui/requireElement';
 import { ensureToolPanelRegistered, type ToolPanel } from '../ui/ToolPanel';
 import { logger } from './logger';
-import { ActionLog, type VoxelPosition } from './actionLog';
+import { ActionLog, type ActionKind, type ToolAction, type VoxelPosition } from './actionLog';
+import { CommandHistory, VoxelEditCommand } from './commands';
 import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { voxelVolume, volumeToMass } from '../domain/units';
@@ -40,12 +41,6 @@ interface SimConfig {
   radius: number;
   collapses: boolean;
   drops: boolean;
-}
-
-interface BuildUndo {
-  x: number;
-  y: number;
-  z: number;
 }
 
 interface DropEntry {
@@ -141,7 +136,7 @@ export class Game {
   private readonly inventory: Map<number, number>;
   private readonly inventoryItems: readonly number[];
   private selectedSlot: number;
-  private buildUndo: BuildUndo[];
+  private readonly commandHistory: CommandHistory;
   private readonly breakProgress: Map<string, number>;
   private lastBreakKey: string | null;
   private handSwing: number;
@@ -178,7 +173,7 @@ export class Game {
     this.shockwaves = [];
     this.resetArmed = false;
     this.resetTimer = null;
-    this.buildUndo = [];
+    this.commandHistory = new CommandHistory();
     this.breakProgress = new Map<string, number>();
     this.lastBreakKey = null;
     this.handSwing = 0;
@@ -448,6 +443,7 @@ export class Game {
     this.breakProgress.clear();
     this.lastBreakKey = null;
     this.actionLog.clear();
+    this.commandHistory.clear();
     this.toolPanel.inspection = '';
     this.syncToolPanel();
     // rimuovi i drop rimasti (geometria condivisa: non dispose)
@@ -871,6 +867,21 @@ export class Game {
           this.hud.toast(this.audio.muted ? 'AUDIO MUTO' : 'AUDIO ATTIVO', 1200);
           break;
         }
+        case 'KeyZ': {
+          if (e.ctrlKey) {
+            e.preventDefault();
+            if (e.shiftKey) this.redo();
+            else this.undo();
+          }
+          break;
+        }
+        case 'KeyY': {
+          if (e.ctrlKey) {
+            e.preventDefault();
+            this.redo();
+          }
+          break;
+        }
         case 'KeyS': {
           if (e.ctrlKey) {
             e.preventDefault();
@@ -924,9 +935,11 @@ export class Game {
       ? ''
       : `${material.densityKgM3} kg/m³ · ${material.source}`;
     this.toolPanel.actions = this.actionLog.latest();
+    this.toolPanel.canUndo = this.commandHistory.canUndo;
+    this.toolPanel.canRedo = this.commandHistory.canRedo;
   }
 
-  private recordAction(tool: ToolId, materialId: number, voxel: VoxelPosition): void {
+  private recordAction(tool: ActionKind, materialId: number, voxel: VoxelPosition): ToolAction {
     const action = this.actionLog.record({ tool, materialId, voxel });
     logger.info('operazione strumento', {
       sequence: action.sequence,
@@ -934,7 +947,7 @@ export class Game {
       materialId,
       voxel: { x: voxel.x, y: voxel.y, z: voxel.z },
     });
-    this.syncToolPanel();
+    return action;
   }
 
   setActiveTool(tool: ToolId): void {
@@ -982,6 +995,7 @@ export class Game {
       `${volume.toFixed(4)} m³${mass === null ? '' : ` · ${mass.toFixed(1)} kg (stima)`}`,
     ].join('\n');
     this.recordAction('inspect', materialId, { x: hit.x, y: hit.y, z: hit.z });
+    this.syncToolPanel();
   }
 
   breakBlock(hit?: RaycastHit): void {
@@ -1013,7 +1027,11 @@ export class Game {
       this.inventory.set(m, (this.inventory.get(m) ?? 0) + 1);
       this.hud.setInventoryCounts(this.inventoryItems, this.inventory);
       this.handSwing = 1;
-      this.recordAction('demolish', m, { x: target.x, y: target.y, z: target.z });
+      const action = this.recordAction('demolish', m, { x: target.x, y: target.y, z: target.z });
+      this.commandHistory.push(new VoxelEditCommand(action.sequence, 'demolish', [
+        { x: target.x, y: target.y, z: target.z, before: m, after: MAT.AIR },
+      ]));
+      this.syncToolPanel();
     }
   }
 
@@ -1047,23 +1065,46 @@ export class Game {
     if (center.distanceTo(this.player.pos) < 1.2) return;
     const matId = this.inventoryItems[this.selectedSlot] ?? MAT.STONE;
     if (this.world.set(vx, vy, vz, matId)) {
-      this.buildUndo.push({ x: vx, y: vy, z: vz });
-      if (this.buildUndo.length > 50) this.buildUndo.shift();
-      this.hud.toast('BLOCCO POSATO', 600);
+      this.hud.toast('MATERIALE POSIZIONATO', 600);
       this.audio.init();
       this.audio.impact(soundOf(matId) || 'stone', new THREE.Vector3((vx + 0.5), (vy + 0.5), (vz + 0.5)), 1);
-      this.recordAction('place', matId, { x: vx, y: vy, z: vz });
+      const action = this.recordAction('place', matId, { x: vx, y: vy, z: vz });
+      this.commandHistory.push(new VoxelEditCommand(action.sequence, 'place', [
+        { x: vx, y: vy, z: vz, before: MAT.AIR, after: matId },
+      ]));
+      this.syncToolPanel();
     }
   }
 
-  undoBuild(): void {
-    const last = this.buildUndo.pop();
-    if (!last) {
-      this.hud.toast('NIENTE DA ANNULLARE', 800);
+  private logCommandReversal(kind: 'undo' | 'redo', command: VoxelEditCommand): void {
+    const change = command.changes[0];
+    if (change === undefined) return;
+    this.recordAction(kind, kind === 'undo' ? change.before : change.after, {
+      x: change.x,
+      y: change.y,
+      z: change.z,
+    });
+    this.syncToolPanel();
+  }
+
+  undo(): void {
+    const command = this.commandHistory.undo(this.world);
+    if (command === undefined) {
+      this.hud.toast('NESSUN COMANDO DA ANNULLARE', 900);
       return;
     }
-    this.world.set(last.x, last.y, last.z, 0);
-    this.hud.toast('ANNULLATO', 600);
+    this.logCommandReversal('undo', command);
+    this.hud.toast(`ANNULLATO: ${command.kind.toUpperCase()}`, 900);
+  }
+
+  redo(): void {
+    const command = this.commandHistory.redo(this.world);
+    if (command === undefined) {
+      this.hud.toast('NESSUN COMANDO DA RIPETERE', 900);
+      return;
+    }
+    this.logCommandReversal('redo', command);
+    this.hud.toast(`RIPETUTO: ${command.kind.toUpperCase()}`, 900);
   }
 
   updateStructuralMarkers(): void {
@@ -1203,7 +1244,7 @@ export class Game {
     const targetTotal = this.world.countTargets();
     this.world.rebuildAll();
     this.score = 0;
-    this.buildUndo = [];
+    this.commandHistory.clear();
     this.actionLog.clear();
     this.toolPanel.inspection = '';
     this.syncToolPanel();

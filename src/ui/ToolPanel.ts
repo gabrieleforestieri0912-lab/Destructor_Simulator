@@ -17,6 +17,8 @@ export class ToolPanel extends LitElement {
     materialDetail: { type: String, attribute: 'material-detail' },
     inspection: { type: String, attribute: 'inspection' },
     actions: { attribute: false },
+    canUndo: { type: Boolean, attribute: 'can-undo' },
+    canRedo: { type: Boolean, attribute: 'can-redo' },
   };
 
   static override styles = css`
@@ -93,6 +95,18 @@ export class ToolPanel extends LitElement {
       list-style: none;
       margin-left: -16px;
     }
+    .history {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .history .ready {
+      color: var(--accent);
+    }
+    .history .idle {
+      color: var(--muted);
+      opacity: 0.55;
+    }
     .disclaimer {
       margin-top: 10px;
       padding-top: 8px;
@@ -107,6 +121,8 @@ export class ToolPanel extends LitElement {
   materialDetail = '';
   inspection = '';
   actions: readonly ToolAction[] = [];
+  canUndo = false;
+  canRedo = false;
 
   override render() {
     const active = toolById(this.activeTool);
@@ -132,6 +148,13 @@ export class ToolPanel extends LitElement {
         <div class="block">
           <div class="label">${t('tool.panel.inspection')}</div>
           <div class="value">${this.inspection}</div>
+        </div>
+        <div class="block">
+          <div class="label">${t('tool.panel.history')}</div>
+          <div class="history">
+            <span class="${this.canUndo ? 'ready' : 'idle'}">${t('tool.undo')} · ${t('tool.panel.undoHint')}</span>
+            <span class="${this.canRedo ? 'ready' : 'idle'}">${t('tool.redo')} · ${t('tool.panel.redoHint')}</span>
+          </div>
         </div>
         <div class="block">
           <div class="label">${t('tool.panel.actions')}</div>

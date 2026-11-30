@@ -49,7 +49,7 @@ L'HUD esistente resta imperativo: Lit viene affiancato, non sostituisce il codic
 
 La cronologia è limitata a 50 voci (`ACTION_HISTORY_LIMIT`) e viene azzerata alla generazione o al caricamento di un progetto. `latest()` restituisce le operazioni più recenti prima.
 
-Questo registro serve alla tracciabilità. **Non è ancora undo**: la reversibilità delle operazioni sarà introdotta nella fase successiva. Il metodo `undoBuild` presente in `Game` non è collegato ad alcun tasto.
+Questo registro serve alla tracciabilità ed è allineato alla cronologia dei comandi: l'ID di ogni comando è il numero di sequenza dell'operazione corrispondente. Dalla Fase 5 anche `undo` e `redo` sono tracciati. Dettagli in `docs/comandi.md`.
 
 ## Limiti
 

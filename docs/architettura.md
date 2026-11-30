@@ -1,6 +1,6 @@
 # Architettura
 
-Stato dopo la Fase 4: sorgenti `.ts`, configurazione strict, nessun file `.js` in `src/` (escluso lo script Node `scripts/check-colors.mjs`).
+Stato dopo la Fase 5: sorgenti `.ts`, configurazione strict, nessun file `.js` in `src/` (escluso lo script Node `scripts/check-colors.mjs`).
 
 - `src/main.ts`: bootstrap; installa l'error boundary ed espone `window.__destructor` solo in sviluppo.
 - `src/core/Game.ts`: loop principale, input, camera, HUD e interazione con il mondo.
@@ -16,6 +16,7 @@ Stato dopo la Fase 4: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 - `src/ui/theme.css`, `src/ui/theme.ts`: palette nero/arancione e variabili CSS.
 - `src/ui/ToolPanel.ts`: primo web component Lit, affiancato all'HUD imperativo.
 - `src/core/actionLog.ts`: registro operazioni in memoria.
+- `src/core/commands.ts`: comandi reversibili e cronologia undo/redo.
 - `src/domain/tools.ts`: strumenti tecnici neutri e portate in metri.
 - `src/app/brand.ts`: identità DemoPlan configurabile.
 - `src/i18n/`: dizionari tipizzati e traduzione degli elementi `data-i18n`.
@@ -27,4 +28,4 @@ Stato dopo la Fase 4: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 
 Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati con `ChunkMesher`. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 
-La fase successiva introdurrà comandi reversibili e undo collegando il registro operazioni. Le fasi seguenti porteranno la separazione completa `engine`/`viewer`/`modules`, i worker e i formati di import/esport. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`; gli strumenti in `docs/strumenti.md`.
+Le fasi successive porteranno i moduli professionali (pianificazione, audit, formazione, movimento terra), la separazione completa `engine`/`viewer`/`modules`, i worker e i formati di import/esport. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md` e l'undo in `docs/comandi.md`.
