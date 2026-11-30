@@ -112,3 +112,9 @@
 - Aggiunto pulsante **ESPORTA XLSX** nel pannello dei moduli.
 - Aggiunti test sul file XLSX (86 test totali).
 - Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.
+### Fase 12 — Servizio di analisi
+
+- Aggiunto src/modules/analysis.ts: calcolo integrato dei moduli professionali.
+- Simulator usa il servizio per aggiornare il pannello moduli.
+- Aggiunti test di integrazione (88 test totali).
+- Aggiornata la documentazione, incluso docs/decisioni.md.

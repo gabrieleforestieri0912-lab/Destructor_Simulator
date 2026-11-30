@@ -26,10 +26,11 @@ import { CommandHistory, VoxelEditCommand } from './commands';
 import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
-import { estimateEarthworks, type EarthworksEstimate } from '../modules/earthworks';
-import { buildDemolitionPlan, type DemolitionPlan } from '../modules/planning';
-import { evaluateTraining, type TrainingProgress } from '../modules/training';
-import { buildWasteAudit, type WasteAudit } from '../modules/wasteAudit';
+import { analyseSite } from '../modules/analysis';
+import type { EarthworksEstimate } from '../modules/earthworks';
+import type { DemolitionPlan } from '../modules/planning';
+import type { TrainingProgress } from '../modules/training';
+import type { WasteAudit } from '../modules/wasteAudit';
 import {
   buildModuleReport,
   reportFileName,
@@ -1041,24 +1042,25 @@ export class Simulator {
       this.modulesPanel.selectedScenarioId = this.selectedScenarioId;
       return;
     }
-    const plan = buildDemolitionPlan(survey);
-    const audit = buildWasteAudit(survey);
-    const training = evaluateTraining(this.actionLog.latest(), audit);
-    const earthworks = estimateEarthworks(survey, this.designLevelM);
-    this.modulesPlan = plan;
-    this.modulesAudit = audit;
-    this.modulesTraining = training;
-    this.modulesEarthworks = earthworks;
-    this.modulesPanel.plan = plan;
-    this.modulesPanel.audit = audit;
-    this.modulesPanel.training = training;
-    this.modulesPanel.earthworks = earthworks;
+    const analysis = analyseSite({
+      survey,
+      actions: this.actionLog.latest(),
+      designLevelM: this.designLevelM,
+    });
+    this.modulesPlan = analysis.plan;
+    this.modulesAudit = analysis.audit;
+    this.modulesTraining = analysis.training;
+    this.modulesEarthworks = analysis.earthworks;
+    this.modulesPanel.plan = analysis.plan;
+    this.modulesPanel.audit = analysis.audit;
+    this.modulesPanel.training = analysis.training;
+    this.modulesPanel.earthworks = analysis.earthworks;
     this.modulesPanel.canExport = true;
     this.modulesPanel.canSaveScenario = true;
     this.modulesPanel.scenarios = this.scenarios;
     this.modulesPanel.selectedScenarioId = this.selectedScenarioId;
-    this.designLevelM = earthworks.designLevelM;
-    this.modulesPanel.designLevelM = earthworks.designLevelM;
+    this.designLevelM = analysis.earthworks.designLevelM;
+    this.modulesPanel.designLevelM = analysis.earthworks.designLevelM;
   }
 
   /** Esporta il report del modulo corrente in CSV, JSON o PDF. */

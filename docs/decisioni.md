@@ -104,3 +104,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 11 aggiunge l'esportazione XLSX senza dipendenze esterne, tramite un writer ZIP minimo in src/modules/xlsxReport.ts. Non vengono ancora aggiunti import IFC/OBJ, scenari multiutente o separazione completa ngine/iewer/modules.
 - **XLSX**: il file contiene una scheda per metadati, pianificazione, audit rifiuti, formazione e movimento terra. Le stringhe sono protette con escape XML e il pacchetto usa compressione STORE.
 - **Limiti**: non ci sono formule, stili avanzati, grafici o firme digitali. Per analisi tabellari avanzate restano CSV e XLSX base.
+## Fase 12
+
+- **Ambito interpretato**: la Fase 12 introduce un servizio di analisi headless (src/modules/analysis.ts) che orchestra indagine, pianificazione, audit, formazione e movimento terra. Non completa ancora la separazione ngine/iewer/modules e non aggiunge import IFC/OBJ o scenari multiutente.
+- **Separazione parziale**: Simulator.syncModulesPanel usa il servizio invece di chiamare direttamente i moduli. I moduli restano puri e testabili; il servizio è coperto da test di integrazione.
+- **Limiti**: il servizio non possiede lo stato del mondo né il rendering; la separazione completa resta nelle fasi successive.
