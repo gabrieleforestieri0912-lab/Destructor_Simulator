@@ -48,6 +48,7 @@ export const en: Readonly<Record<TranslationKey, string>> = Object.freeze({
   'module.export.csv': 'EXPORT CSV',
   'module.export.json': 'EXPORT JSON',
   'module.export.pdf': 'EXPORT PDF',
+  'module.export.xlsx': 'EXPORT XLSX',
   'module.scenario.save': 'SAVE SCENARIO',
   'module.scenario.delete': 'DELETE',
   'module.scenario.export': 'EXPORT COMPARISON',

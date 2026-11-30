@@ -38,6 +38,7 @@ import {
   type ReportFormat,
 } from '../modules/report';
 import { reportToPdf } from '../modules/pdfReport';
+import { reportToXlsx } from '../modules/xlsxReport';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import {
   MAX_SCENARIOS,
@@ -271,6 +272,7 @@ export class Simulator {
     this.modulesPanel.onExportCsv = () => this.exportModuleReport('csv');
     this.modulesPanel.onExportJson = () => this.exportModuleReport('json');
     this.modulesPanel.onExportPdf = () => this.exportModuleReport('pdf');
+    this.modulesPanel.onExportXlsx = () => this.exportXlsxReport();
     this.modulesPanel.onSaveScenario = () => this.saveScenario();
     this.modulesPanel.onDeleteScenario = (id) => this.deleteScenario(id);
     this.modulesPanel.onSelectScenario = (id) => this.selectScenario(id);
@@ -1159,6 +1161,36 @@ export class Simulator {
       this.hud.toast('CONFRONTO ESPORTATO', 1200);
     } catch (error) {
       logger.error('esportazione confronto fallita', { error });
+      this.hud.toast('ESPORTAZIONE FALLITA', 2500);
+    }
+  }
+
+  private exportXlsxReport(): void {
+    const survey = this.modulesSurvey;
+    const plan = this.modulesPlan;
+    const audit = this.modulesAudit;
+    const training = this.modulesTraining;
+    const earthworks = this.modulesEarthworks;
+    if (survey === null || plan === null || audit === null || training === null || earthworks === null) {
+      this.hud.toast('NESSUN DATO DA ESPORTARE', 1500);
+      return;
+    }
+    const report = buildModuleReport({
+      projectName: this.simName,
+      softwareName: BRAND.name,
+      survey,
+      plan,
+      audit,
+      training,
+      earthworks,
+    });
+    try {
+      const bytes = reportToXlsx(report);
+      downloadBytesFile('demoplan-report.xlsx', bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      logger.info('report xlsx esportato', { bytes: bytes.length });
+      this.hud.toast('REPORT ESPORTATO', 1200);
+    } catch (error) {
+      logger.error('esportazione xlsx fallita', { error });
       this.hud.toast('ESPORTAZIONE FALLITA', 2500);
     }
   }

@@ -61,6 +61,6 @@ Verifica completa:
 
 ## Stato della transizione
 
-I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva, JSON completo, PDF e confronto scenari. Restano nelle fasi successive report XLSX, import IFC/OBJ, scenari multiutente e separazione completa `engine`/`viewer`/`modules`. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
+I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva, JSON completo, PDF, XLSX e confronto scenari. Restano nelle fasi successive import IFC/OBJ, scenari multiutente e separazione completa `engine`/`viewer`/`modules`. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
 Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`. Per comandi e undo: `docs/comandi.md`. Per i moduli professionali: `docs/moduli.md`.

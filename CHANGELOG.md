@@ -106,3 +106,9 @@
 - Aggiunta scheda **Scenari** nel pannello dei moduli, con salvataggio, selezione, eliminazione ed esportazione.
 - Aggiunti test sui moduli esistenti invariati (85 test totali).
 - Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.
+### Fase 11 — Report XLSX
+
+- Aggiunto src/modules/xlsxReport.ts: esportazione XLSX senza dipendenze esterne.
+- Aggiunto pulsante **ESPORTA XLSX** nel pannello dei moduli.
+- Aggiunti test sul file XLSX (86 test totali).
+- Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.

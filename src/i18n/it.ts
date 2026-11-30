@@ -46,6 +46,7 @@ export const it = {
   'module.export.csv': 'ESPORTA CSV',
   'module.export.json': 'ESPORTA JSON',
   'module.export.pdf': 'ESPORTA PDF',
+  'module.export.xlsx': 'ESPORTA XLSX',
   'module.scenario.save': 'SALVA SCENARIO',
   'module.scenario.delete': 'ELIMINA',
   'module.scenario.export': 'ESPORTA CONFRONTO',

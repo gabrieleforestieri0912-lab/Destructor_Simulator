@@ -99,3 +99,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Persistenza**: gli scenari restano in memoria e non vengono scritti nel file .demoplan. Il limite è cinque scenari per sessione.
 - **Confronto**: il CSV di confronto usa separatore ;, BOM UTF-8 e include base, attuale e delta.
 - **Separazione parziale**: scenario.ts è puro e deterministico; il pannello espone callback e non conosce il Simulator.
+## Fase 11
+
+- **Ambito interpretato**: la Fase 11 aggiunge l'esportazione XLSX senza dipendenze esterne, tramite un writer ZIP minimo in src/modules/xlsxReport.ts. Non vengono ancora aggiunti import IFC/OBJ, scenari multiutente o separazione completa ngine/iewer/modules.
+- **XLSX**: il file contiene una scheda per metadati, pianificazione, audit rifiuti, formazione e movimento terra. Le stringhe sono protette con escape XML e il pacchetto usa compressione STORE.
+- **Limiti**: non ci sono formule, stili avanzati, grafici o firme digitali. Per analisi tabellari avanzate restano CSV e XLSX base.

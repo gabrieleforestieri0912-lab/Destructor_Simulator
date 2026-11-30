@@ -200,6 +200,7 @@ export class ModulesPanel extends LitElement {
   onExportCsv: ((module: ModuleId) => void) | null = null;
   onExportJson: (() => void) | null = null;
   onExportPdf: (() => void) | null = null;
+  onExportXlsx: (() => void) | null = null;
   onSaveScenario: (() => void) | null = null;
   onDeleteScenario: ((id: string) => void) | null = null;
   onSelectScenario: ((id: string | null) => void) | null = null;
@@ -235,6 +236,9 @@ export class ModulesPanel extends LitElement {
           <button ?disabled=${!this.canExport} @click=${this.handleExportPdf}>
             ${t('module.export.pdf')}
           </button>
+          <button ?disabled=${!this.canExport} @click=${this.handleExportXlsx}>
+            ${t('module.export.xlsx')}
+          </button>
         </div>
         ${this.renderContent()}
         <div class="disclaimer">${t('tool.panel.disclaimer')}</div>
@@ -263,6 +267,11 @@ export class ModulesPanel extends LitElement {
   private handleExportPdf(): void {
     if (!this.canExport) return;
     this.onExportPdf?.();
+  }
+
+  private handleExportXlsx(): void {
+    if (!this.canExport) return;
+    this.onExportXlsx?.();
   }
 
   private handleDesignChange(event: Event): void {
