@@ -17,7 +17,7 @@
 | V | Volo libero |
 | R | Rigenera mappa |
 | M | Muto |
-| I | Importa modello OBJ (voxelizzazione superficiale) |\n| K | Mostra connessione a terra (non verifica strutturale) |
+| G | Importa metadati IFC |\n| I | Importa modello OBJ (voxelizzazione superficiale) |\n| K | Mostra connessione a terra (non verifica strutturale) |
 | F | Apri/chiudi moduli professionali |
 | Esc | Pausa |
 | Ctrl+Z | Annulla l'ultimo comando |

@@ -42,6 +42,7 @@ import {
 import { reportToPdf } from '../modules/pdfReport';
 import { reportToXlsx } from '../modules/xlsxReport';
 import { parseObj, voxeliseMesh } from '../import/objVoxelizer';
+import { parseIfcMetadata } from '../import/ifcMetadata';
 import {
   MAX_SCENARIOS,
   captureScenario,
@@ -983,6 +984,7 @@ export class Simulator {
         }
         case 'KeyF': this.toggleModules(); break;
         case 'KeyI': this.importObjDialog(); break;
+        case 'KeyG': this.importIfcDialog(); break;
         case 'KeyH': this.hud.toggleHelp(); break;
         case 'KeyR': this.armReset(); break;
         default: break;
@@ -1445,6 +1447,35 @@ export class Simulator {
       } catch (error) {
         logger.error('importazione OBJ fallita', { error });
         this.hud.toast('IMPORTAZIONE OBJ FALLITA', 2500);
+      }
+    });
+    input.click();
+  }
+
+  importIfcDialog(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.ifc,text/plain,application/octet-stream';
+    input.addEventListener('change', async (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const file = target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const metadata = parseIfcMetadata(text, file.name);
+        const summary = `IFC: ${metadata.totalEntities} entità, ${metadata.entityCounts.length} tipi`;
+        this.hud.toast(summary.toUpperCase(), 3000);
+        logger.info('metadati IFC estratti', {
+          fileName: file.name,
+          totalEntities: metadata.totalEntities,
+          entityTypes: metadata.entityCounts.length,
+          projects: metadata.projectNames,
+          buildings: metadata.buildingNames,
+        });
+      } catch (error) {
+        logger.error('importazione IFC fallita', { error });
+        this.hud.toast('IMPORTAZIONE IFC FALLITA', 2500);
       }
     });
     input.click();

@@ -119,3 +119,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 14 introduce un motore professionale headless (src/engine/professionalEngine.ts) che incapsula analisi, scenari e metadati di progetto. Non completa ancora la separazione ngine/iewer/modules e non aggiunge import IFC o scenari multiutente.
 - **Separazione parziale**: il motore non dipende dal DOM né da Three.js e può essere testato in isolamento. Il Simulator continua a possedere il mondo voxel e il rendering.
 - **Limiti**: il motore non gestisce ancora il voxel world né il rendering; la separazione completa resta nelle fasi successive.
+## Fase 15
+
+- **Ambito interpretato**: la Fase 15 aggiunge l'estrazione di metadati da file IFC, senza voxelizzazione né dipendenze esterne. Non vengono ancora aggiunti import IFC completo, scenari multiutente o separazione completa ngine/iewer/modules.
+- **Importazione**: il file viene letto nel browser e analizzato riga per riga; vengono contate le entità per tipo e estratti i nomi di progetto, sito ed edificio.
+- **Limiti**: non viene generata geometria né voxelizzazione. I file IFC complessi possono essere grandi e il parsing è lineare.

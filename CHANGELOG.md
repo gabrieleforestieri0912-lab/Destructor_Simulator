@@ -129,3 +129,9 @@
 - Aggiunto src/engine/professionalEngine.ts: motore professionale senza dipendenze dal DOM.
 - Aggiunti test sul motore (96 test totali).
 - Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
+### Fase 15 — Metadati IFC
+
+- Aggiunto src/import/ifcMetadata.ts: estrazione metadati IFC.
+- Aggiunto comando G per importare metadati IFC.
+- Aggiunti test sui metadati IFC (100 test totali).
+- Aggiornata la documentazione, incluso docs/controlli.md e docs/decisioni.md.
