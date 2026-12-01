@@ -19,6 +19,7 @@ import { requireElement } from '../ui/requireElement';
 import { ensureToolPanelRegistered, type ToolPanel } from '../ui/ToolPanel';
 import { ensureModulesPanelRegistered, type ModulesPanel } from '../ui/ModulesPanel';
 import { downloadTextFile, downloadBytesFile } from '../ui/download';
+import { ProfessionalEngine } from '../engine/professionalEngine';
 import { BRAND } from '../app/brand';
 import { logger } from './logger';
 import { ActionLog, type ActionKind, type ToolAction, type VoxelPosition } from './actionLog';
@@ -26,7 +27,6 @@ import { CommandHistory, VoxelEditCommand } from './commands';
 import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
-import { analyseSite } from '../modules/analysis';
 import { parseScenarioExport, scenarioExportToJson, exportScenarios } from '../modules/scenarioExport';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import type { EarthworksEstimate } from '../modules/earthworks';
@@ -44,13 +44,6 @@ import { reportToPdf } from '../modules/pdfReport';
 import { reportToXlsx } from '../modules/xlsxReport';
 import { parseObj, voxeliseMesh } from '../import/objVoxelizer';
 import { parseIfcMetadata } from '../import/ifcMetadata';
-import {
-  MAX_SCENARIOS,
-  captureScenario,
-  compareScenarios,
-  scenarioComparisonToCsv,
-  type ScenarioSnapshot,
-} from '../modules/scenario';
 import {
   decodeProject,
   describeDecodeError,
@@ -147,6 +140,7 @@ export class Simulator {
   private readonly stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private readonly moon: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   readonly sunDir: THREE.Vector3;
+  private engine: ProfessionalEngine;
   private readonly world: VoxelWorld;
   private readonly hud: HUD;
   private readonly toolPanel: ToolPanel;
@@ -156,8 +150,6 @@ export class Simulator {
   private modulesAudit: WasteAudit | null;
   private modulesTraining: TrainingProgress | null;
   private modulesEarthworks: EarthworksEstimate | null;
-  private scenarios: ScenarioSnapshot[];
-  private selectedScenarioId: string | null;
   private modulesDirty: boolean;
   private designLevelM: Meters;
   private modulesVisible: boolean;
@@ -225,8 +217,6 @@ export class Simulator {
     this.modulesAudit = null;
     this.modulesTraining = null;
     this.modulesEarthworks = null;
-    this.scenarios = [];
-    this.selectedScenarioId = null;
     this.modulesDirty = true;
     this.modulesVisible = false;
     this.designLevelM = meters(GROUND_LEVEL * VS);
@@ -284,9 +274,10 @@ export class Simulator {
     this.modulesPanel.onExportScenarios = () => this.exportScenariosJson();
     this.modulesPanel.onImportScenarios = () => this.importScenariosJson();
     this.syncToolPanel();
-    this.syncModulesPanel();
     this.audio = new AudioEngine();
     this.world = new VoxelWorld(this.scene, this.renderer);
+    this.engine = new ProfessionalEngine(meters(GROUND_LEVEL * VS), this.world.dataStore);
+    this.syncModulesPanel();
     this.renderRadius = 4;
 
     // terreno rimosso: solo il mondo voxel resta, sotto è vuoto (scavabile)
@@ -1045,29 +1036,28 @@ export class Simulator {
       this.modulesPanel.earthworks = null;
       this.modulesPanel.canExport = false;
       this.modulesPanel.canSaveScenario = false;
-      this.modulesPanel.scenarios = this.scenarios;
-      this.modulesPanel.selectedScenarioId = this.selectedScenarioId;
+      this.modulesPanel.scenarios = this.engine.scenarios;
+      this.modulesPanel.selectedScenarioId = this.engine.selectedScenarioId;
       return;
     }
-    const analysis = analyseSite({
-      survey,
-      actions: this.actionLog.latest(),
-      designLevelM: this.designLevelM,
-    });
-    this.modulesPlan = analysis.plan;
-    this.modulesAudit = analysis.audit;
-    this.modulesTraining = analysis.training;
-    this.modulesEarthworks = analysis.earthworks;
-    this.modulesPanel.plan = analysis.plan;
-    this.modulesPanel.audit = analysis.audit;
-    this.modulesPanel.training = analysis.training;
-    this.modulesPanel.earthworks = analysis.earthworks;
+    this.engine.setWorldData(survey);
+    this.engine.setActions(this.actionLog.latest());
+    this.engine.setDesignLevel(this.designLevelM);
+    this.engine.refresh(true);
+    this.modulesPlan = this.engine.plan;
+    this.modulesAudit = this.engine.audit;
+    this.modulesTraining = this.engine.training;
+    this.modulesEarthworks = this.engine.earthworks;
+    this.modulesPanel.plan = this.engine.plan;
+    this.modulesPanel.audit = this.engine.audit;
+    this.modulesPanel.training = this.engine.training;
+    this.modulesPanel.earthworks = this.engine.earthworks;
     this.modulesPanel.canExport = true;
     this.modulesPanel.canSaveScenario = true;
-    this.modulesPanel.scenarios = this.scenarios;
-    this.modulesPanel.selectedScenarioId = this.selectedScenarioId;
-    this.designLevelM = analysis.earthworks.designLevelM;
-    this.modulesPanel.designLevelM = analysis.earthworks.designLevelM;
+    this.modulesPanel.scenarios = this.engine.scenarios;
+    this.modulesPanel.selectedScenarioId = this.engine.selectedScenarioId;
+    this.designLevelM = this.engine.getDesignLevelM();
+    this.modulesPanel.designLevelM = this.engine.getDesignLevelM();
   }
 
   /** Esporta il report del modulo corrente in CSV, JSON o PDF. */
@@ -1131,40 +1121,35 @@ export class Simulator {
       this.hud.toast('NESSUN DATO DA SALVARE', 1500);
       return;
     }
-    if (this.scenarios.length >= MAX_SCENARIOS) {
+    if (this.engine.scenarios.length >= 5) {
       this.hud.toast('LIMITE SCENARI RAGGIUNTO', 1500);
       return;
     }
-    const scenario = captureScenario(`Scenario ${this.scenarios.length + 1}`, plan, audit, earthworks);
-    this.scenarios = [...this.scenarios, scenario];
-    this.selectedScenarioId = scenario.id;
+    const saved = this.engine.saveScenario(`Scenario ${this.engine.scenarios.length + 1}`);
+    if (!saved) {
+      this.hud.toast('LIMITE SCENARI RAGGIUNTO', 1500);
+      return;
+    }
     this.syncModulesPanel();
     this.hud.toast('SCENARIO SALVATO', 1200);
   }
 
   private deleteScenario(id: string): void {
-    this.scenarios = this.scenarios.filter((scenario) => scenario.id !== id);
-    if (this.selectedScenarioId === id) this.selectedScenarioId = null;
+    this.engine.deleteScenario(id);
     this.syncModulesPanel();
   }
 
   private selectScenario(id: string | null): void {
-    this.selectedScenarioId = id;
+    this.engine.selectScenario(id);
     this.syncModulesPanel();
   }
 
   private exportScenarioComparison(): void {
-    const selected = this.scenarios.find((scenario) => scenario.id === this.selectedScenarioId) ?? null;
-    const plan = this.modulesPlan;
-    const audit = this.modulesAudit;
-    const earthworks = this.modulesEarthworks;
-    if (selected === null || plan === null || audit === null || earthworks === null) {
+    const text = this.engine.exportScenarioComparison();
+    if (text === null) {
       this.hud.toast('NESSUN CONFRONTO DISPONIBILE', 1500);
       return;
     }
-    const current = captureScenario('Attuale', plan, audit, earthworks);
-    const comparison = compareScenarios(selected, current);
-    const text = scenarioComparisonToCsv(comparison);
     try {
       downloadTextFile(`confronto-scenari.csv`, text, 'text/csv;charset=utf-8');
       this.hud.toast('CONFRONTO ESPORTATO', 1200);
@@ -1205,11 +1190,11 @@ export class Simulator {
   }
 
   private exportScenariosJson(): void {
-    if (this.scenarios.length === 0) {
+    if (this.engine.scenarios.length === 0) {
       this.hud.toast('NESSUNO SCENARIO DA ESPORTARE', 1500);
       return;
     }
-    const data = exportScenarios(this.scenarios, this.simName);
+    const data = exportScenarios(this.engine.scenarios, this.simName);
     const text = scenarioExportToJson(data);
     try {
       downloadTextFile('demoplan-scenari.json', text, 'application/json;charset=utf-8');
@@ -1236,7 +1221,7 @@ export class Simulator {
           this.hud.toast('FILE SCENARI NON VALIDO', 2500);
           return;
         }
-        this.scenarios = [...this.scenarios, ...parsed.scenarios].slice(0, 5);
+        this.engine.scenarios = [...this.engine.scenarios, ...parsed.scenarios].slice(0, 5);
         this.syncModulesPanel();
         this.hud.toast('SCENARI IMPORTATI', 1200);
       } catch (error) {

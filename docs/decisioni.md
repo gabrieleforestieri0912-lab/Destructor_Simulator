@@ -134,3 +134,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 18 aggiunge un store voxel headless (src/engine/voxelDataStore.ts) che possiede i dati e le operazioni base senza dipendenze dal DOM. Non completa ancora la separazione ngine/iewer/modules.
 - **Separazione parziale**: il motore professionale accetta un VoxelDataStore opzionale. Il Simulator continua a possedere il VoxelWorld (Three.js) per il rendering.
 - **Limiti**: il mesher e il rendering restano nel viewer. La separazione completa richiede di rendere il mesher indipendente dal rendering.
+## Fase 19
+
+- **Ambito interpretato**: la Fase 19 completa il collegamento tra VoxelWorld e VoxelDataStore: il mondo voxel usa internamente lo store headless e lo espone come dataStore. Il Simulator crea il motore professionale con lo store condiviso.
+- **Separazione parziale**: il motore professionale e lo store voxel sono headless e testabili. Il mesher e il rendering restano nel viewer (Three.js).
+- **Limiti**: la separazione completa richiede di rendere il mesher indipendente dal rendering, operazione che richiede una riscrittura sostanziale di VoxelWorld.

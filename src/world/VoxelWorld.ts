@@ -4,6 +4,7 @@ import { MAT } from './materials';
 import { buildChunkGeometry, type VoxelReader } from './ChunkMesher';
 import { createSurfaceTextures } from './textures';
 import { countTargetVoxels } from './targetCount';
+import { VoxelDataStore } from '../engine/voxelDataStore';
 
 const CX = Math.ceil(GRID.sx / GRID.chunk);
 const CY = Math.ceil(GRID.sy / GRID.chunk);
@@ -62,7 +63,10 @@ type MeshType = 'opaque' | 'glass';
 
 export class VoxelWorld implements VoxelReader {
   readonly scene: THREE.Scene;
-  readonly data: Uint8Array;
+  readonly dataStore: VoxelDataStore;
+  get data(): Uint8Array {
+    return this.dataStore.data;
+  }
   readonly visit: Uint32Array;
   stamp = 1;
 
@@ -81,9 +85,9 @@ export class VoxelWorld implements VoxelReader {
   private readonly material: THREE.MeshStandardMaterial;
   private readonly glassMaterial: THREE.MeshStandardMaterial;
 
-  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, dataStore?: VoxelDataStore) {
     this.scene = scene;
-    this.data = new Uint8Array(GRID.sx * GRID.sy * GRID.sz);
+    this.dataStore = dataStore ?? new VoxelDataStore();
     this.visit = new Uint32Array(GRID.sx * GRID.sy * GRID.sz);
 
     this.group = new THREE.Group();

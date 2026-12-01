@@ -147,3 +147,8 @@
 - Il motore professionale accetta un VoxelDataStore opzionale.
 - Aggiunti test sullo store (106 test totali).
 - Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
+### Fase 19 — Collegamento VoxelWorld e VoxelDataStore
+
+- VoxelWorld usa internamente il VoxelDataStore e lo espone come dataStore.
+- Il Simulator crea il motore professionale con lo store condiviso.
+- Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.

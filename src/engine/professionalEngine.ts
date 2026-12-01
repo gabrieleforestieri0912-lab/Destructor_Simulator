@@ -33,7 +33,7 @@ export class ProfessionalEngine {
     this.dataStore = dataStore ?? new VoxelDataStore();
   }
 
-  setWorldData(survey: VoxelSurvey): void {
+  setWorldData(survey: VoxelSurvey | null): void {
     this.survey = survey;
     this.modulesDirty = true;
   }
