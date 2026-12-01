@@ -152,3 +152,9 @@
 - VoxelWorld usa internamente il VoxelDataStore e lo espone come dataStore.
 - Il Simulator crea il motore professionale con lo store condiviso.
 - Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
+### Fase 21 — Mesher headless e separazione dal rendering
+
+- Aggiunto src/engine/chunkMesh.ts: mesher puro che produce buffer tipizzati senza Three.js.
+- src/world/ChunkMesher.ts diventa un adattatore da buffer a THREE.BufferGeometry.
+- Aggiunti test sul mesher (113 test totali).
+- Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.

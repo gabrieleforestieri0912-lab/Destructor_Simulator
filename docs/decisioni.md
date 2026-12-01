@@ -95,43 +95,43 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Limiti**: il PDF è un report testuale semplice, senza grafici, immagini o firme digitali. Per analisi tabellari avanzate restano CSV e JSON.
 ## Fase 10
 
-- **Ambito interpretato**: la Fase 10 aggiunge scenari locali e confronto, senza backend o sincronizzazione multiutente. Non vengono ancora aggiunti report XLSX, import IFC/OBJ o separazione completa ngine/iewer/modules.
+- **Ambito interpretato**: la Fase 10 aggiunge scenari locali e confronto, senza backend o sincronizzazione multiutente. Non vengono ancora aggiunti report XLSX, import IFC/OBJ o separazione completa engine/viewer/modules.
 - **Persistenza**: gli scenari restano in memoria e non vengono scritti nel file .demoplan. Il limite è cinque scenari per sessione.
 - **Confronto**: il CSV di confronto usa separatore ;, BOM UTF-8 e include base, attuale e delta.
 - **Separazione parziale**: scenario.ts è puro e deterministico; il pannello espone callback e non conosce il Simulator.
 ## Fase 11
 
-- **Ambito interpretato**: la Fase 11 aggiunge l'esportazione XLSX senza dipendenze esterne, tramite un writer ZIP minimo in src/modules/xlsxReport.ts. Non vengono ancora aggiunti import IFC/OBJ, scenari multiutente o separazione completa ngine/iewer/modules.
+- **Ambito interpretato**: la Fase 11 aggiunge l'esportazione XLSX senza dipendenze esterne, tramite un writer ZIP minimo in src/modules/xlsxReport.ts. Non vengono ancora aggiunti import IFC/OBJ, scenari multiutente o separazione completa engine/viewer/modules.
 - **XLSX**: il file contiene una scheda per metadati, pianificazione, audit rifiuti, formazione e movimento terra. Le stringhe sono protette con escape XML e il pacchetto usa compressione STORE.
 - **Limiti**: non ci sono formule, stili avanzati, grafici o firme digitali. Per analisi tabellari avanzate restano CSV e XLSX base.
 ## Fase 12
 
-- **Ambito interpretato**: la Fase 12 introduce un servizio di analisi headless (src/modules/analysis.ts) che orchestra indagine, pianificazione, audit, formazione e movimento terra. Non completa ancora la separazione ngine/iewer/modules e non aggiunge import IFC/OBJ o scenari multiutente.
+- **Ambito interpretato**: la Fase 12 introduce un servizio di analisi headless (src/modules/analysis.ts) che orchestra indagine, pianificazione, audit, formazione e movimento terra. Non completa ancora la separazione engine/viewer/modules e non aggiunge import IFC/OBJ o scenari multiutente.
 - **Separazione parziale**: Simulator.syncModulesPanel usa il servizio invece di chiamare direttamente i moduli. I moduli restano puri e testabili; il servizio è coperto da test di integrazione.
 - **Limiti**: il servizio non possiede lo stato del mondo né il rendering; la separazione completa resta nelle fasi successive.
 ## Fase 13
 
-- **Ambito interpretato**: la Fase 13 aggiunge l'importazione di modelli OBJ con voxelizzazione superficiale, senza dipendenze esterne. Non vengono ancora aggiunti IFC, scenari multiutente o separazione completa ngine/iewer/modules.
+- **Ambito interpretato**: la Fase 13 aggiunge l'importazione di modelli OBJ con voxelizzazione superficiale, senza dipendenze esterne. Non vengono ancora aggiunti IFC, scenari multiutente o separazione completa engine/viewer/modules.
 - **Importazione**: il file viene letto nel browser, analizzato in src/import/objVoxelizer.ts e convertito in voxel con materiale selezionato. Il modello viene centrato e scalato per occupare l'80% della griglia.
 - **Limiti**: la voxelizzazione è superficiale (solo triangoli), non riempie l'interno del solido e non preserva unità o scala originale. I modelli complessi possono produrre risultati approssimati.
 ## Fase 14
 
-- **Ambito interpretato**: la Fase 14 introduce un motore professionale headless (src/engine/professionalEngine.ts) che incapsula analisi, scenari e metadati di progetto. Non completa ancora la separazione ngine/iewer/modules e non aggiunge import IFC o scenari multiutente.
+- **Ambito interpretato**: la Fase 14 introduce un motore professionale headless (src/engine/professionalEngine.ts) che incapsula analisi, scenari e metadati di progetto. Non completa ancora la separazione engine/viewer/modules e non aggiunge import IFC o scenari multiutente.
 - **Separazione parziale**: il motore non dipende dal DOM né da Three.js e può essere testato in isolamento. Il Simulator continua a possedere il mondo voxel e il rendering.
 - **Limiti**: il motore non gestisce ancora il voxel world né il rendering; la separazione completa resta nelle fasi successive.
 ## Fase 15
 
-- **Ambito interpretato**: la Fase 15 aggiunge l'estrazione di metadati da file IFC, senza voxelizzazione né dipendenze esterne. Non vengono ancora aggiunti import IFC completo, scenari multiutente o separazione completa ngine/iewer/modules.
+- **Ambito interpretato**: la Fase 15 aggiunge l'estrazione di metadati da file IFC, senza voxelizzazione né dipendenze esterne. Non vengono ancora aggiunti import IFC completo, scenari multiutente o separazione completa engine/viewer/modules.
 - **Importazione**: il file viene letto nel browser e analizzato riga per riga; vengono contate le entità per tipo e estratti i nomi di progetto, sito ed edificio.
 - **Limiti**: non viene generata geometria né voxelizzazione. I file IFC complessi possono essere grandi e il parsing è lineare.
 ## Fase 16
 
-- **Ambito interpretato**: la Fase 16 aggiunge l'export/import di scenari in JSON per la condivisione tra utenti, senza backend. Non vengono ancora aggiunti IFC completo, scenari multiutente in tempo reale o separazione completa ngine/iewer/modules.
+- **Ambito interpretato**: la Fase 16 aggiunge l'export/import di scenari in JSON per la condivisione tra utenti, senza backend. Non vengono ancora aggiunti IFC completo, scenari multiutente in tempo reale o separazione completa engine/viewer/modules.
 - **Formato**: il file contiene versione, nome progetto, data di esportazione e lista di scenari. L'importazione valida il formato e aggiunge gli scenari fino al limite di cinque.
 - **Limiti**: non c'è sincronizzazione in tempo reale né controllo di concorrenza. Gli scenari importati non vengono salvati nel file .demoplan.
 ## Fase 18
 
-- **Ambito interpretato**: la Fase 18 aggiunge un store voxel headless (src/engine/voxelDataStore.ts) che possiede i dati e le operazioni base senza dipendenze dal DOM. Non completa ancora la separazione ngine/iewer/modules.
+- **Ambito interpretato**: la Fase 18 aggiunge un store voxel headless (src/engine/voxelDataStore.ts) che possiede i dati e le operazioni base senza dipendenze dal DOM. Non completa ancora la separazione engine/viewer/modules.
 - **Separazione parziale**: il motore professionale accetta un VoxelDataStore opzionale. Il Simulator continua a possedere il VoxelWorld (Three.js) per il rendering.
 - **Limiti**: il mesher e il rendering restano nel viewer. La separazione completa richiede di rendere il mesher indipendente dal rendering.
 ## Fase 19
@@ -139,3 +139,10 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 19 completa il collegamento tra VoxelWorld e VoxelDataStore: il mondo voxel usa internamente lo store headless e lo espone come dataStore. Il Simulator crea il motore professionale con lo store condiviso.
 - **Separazione parziale**: il motore professionale e lo store voxel sono headless e testabili. Il mesher e il rendering restano nel viewer (Three.js).
 - **Limiti**: la separazione completa richiede di rendere il mesher indipendente dal rendering, operazione che richiede una riscrittura sostanziale di VoxelWorld.
+## Fase 21
+
+- **Ambito interpretato**: la Fase 21 separa il calcolo geometrico dal rendering. `src/engine/chunkMesh.ts` produce buffer tipizzati (posizioni, normali, UV, colori, rugosità, metallo, indici) senza importare Three.js; `src/world/ChunkMesher.ts` resta un adattatore che li converte in `THREE.BufferGeometry`.
+- **Colori**: i colori dei materiali sono convertiti da sRGB a spazio lineare nel mesher headless, così il risultato coincide con quello prodotto da `THREE.Color`. Il calcolo non dipende dal renderer.
+- **Compatibilità**: `VoxelWorld` continua a usare `buildChunkGeometry`; cambia solo il livello che esegue il meshing. Il comportamento visivo resta invariato.
+- **Numeri magici**: livelli di occlusione, jitter di colore, scala UV e limiti di rugosità sono costanti nominate.
+- **Limiti**: il mesher resta sincrono e viene eseguito sul thread principale; il passaggio a un worker è una fase successiva. La voxelizzazione IFC e gli scenari multiutente restano da fare.

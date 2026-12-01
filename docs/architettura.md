@@ -1,13 +1,15 @@
 # Architettura
 
-Stato dopo la Fase 6: sorgenti `.ts`, configurazione strict, nessun file `.js` in `src/` (escluso lo script Node `scripts/check-colors.mjs`).
+Stato dopo la Fase 21: sorgenti `.ts`, configurazione strict, nessun file `.js` in `src/` (escluso lo script Node `scripts/check-colors.mjs`).
 
 - `src/main.ts`: bootstrap; installa l'error boundary ed espone `window.__destructor` solo in sviluppo.
 - `src/core/Simulator.ts`: loop principale, input, camera, HUD e interazione con il mondo.
 - `src/core/logger.ts`: eventi strutturati con sanificazione dei dati sensibili.
 - `src/core/errorBoundary.ts`: gestori globali e pannello errore in italiano.
 - `src/world/VoxelWorld.ts`: storage voxel (`Uint8Array`), chunk mesh, raycast e supporto BFS.
-- `src/world/ChunkMesher.ts`: costruzione geometria dei chunk.
+- `src/engine/chunkMesh.ts`: mesher headless che produce buffer tipizzati senza Three.js.
+- `src/engine/voxelDataStore.ts`: store voxel headless condiviso con il mondo.
+- `src/world/ChunkMesher.ts`: adattatore dei buffer headless a `THREE.BufferGeometry`.
 - `src/world/worldgen.ts`: generazione pavimento erba + alberi con seed.
 - `src/world/constants.ts`: configurazione griglia, dimensione voxel e spawn in metri.
 - `src/world/materials.ts`: ID materiali e proprietà di rendering/audio.
@@ -34,6 +36,6 @@ Stato dopo la Fase 6: sorgenti `.ts`, configurazione strict, nessun file `.js` i
 - `src/domain/projectFormat.ts`: formato `.demoplan` versionato con RLE e CRC-32.
 - `src/world/targetCount.ts`: conteggio puro dei voxel nell'area di lavoro.
 
-Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati con `ChunkMesher`. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
+Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati da `src/engine/chunkMesh.ts`, che non importa Three.js, e solo in seguito `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 
-I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Simulator` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Le fasi successive porteranno report PDF/XLSX, import IFC/OBJ, la separazione completa `engine`/`viewer`/`modules` e i worker. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.
+I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Simulator` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Il mesher è ora separato dal rendering: il calcolo geometrico vive in `engine`, il viewer si limita a caricare i buffer. Restano da completare la voxelizzazione IFC, gli scenari multiutente e i worker. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.

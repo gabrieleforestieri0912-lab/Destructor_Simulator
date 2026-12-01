@@ -42,7 +42,8 @@ Verifica completa:
 - `src/core/logger.ts`, `src/core/errorBoundary.ts` — log strutturati e avvisi all'utente.
 - `src/core/actionLog.ts` — registro operazioni con sequenza e timestamp ISO.
 - `src/core/commands.ts` — comandi voxel reversibili e cronologia undo/redo.
-- `src/world/` — griglia voxel, mesher, materiali, generazione e computo area di lavoro.
+- `src/world/` — griglia voxel, materiali, generazione, computo area di lavoro e adattatore del mesher al renderer.
+- `src/engine/` — mesher headless, store voxel e motore professionale senza dipendenze dal DOM.
 - `src/player/` — controller prima persona.
 - `src/fx/` — polvere, detriti e audio minimo.
 - `src/ui/` — HUD, tema, helper DOM, pannello Lit degli strumenti e pannello Lit dei moduli.
@@ -61,6 +62,6 @@ Verifica completa:
 
 ## Stato della transizione
 
-I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva, JSON completo, PDF, XLSX e confronto scenari. Sono inoltre disponibili importazione OBJ (voxelizzazione superficiale), estrazione metadati IFC, export/import di scenari in JSON, metadati persistenti nel formato v2 e un motore professionale headless. Il motore professionale e lo store voxel sono headless e testabili. Restano nelle fasi successive scenari multiutente in tempo reale, voxelizzazione IFC completa e separazione completa `engine`/`viewer`/`modules` (mesher indipendente dal rendering). Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
+I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva, JSON completo, PDF, XLSX e confronto scenari. Sono inoltre disponibili importazione OBJ (voxelizzazione superficiale), estrazione metadati IFC, export/import di scenari in JSON, metadati persistenti nel formato v2 e un motore professionale headless. Il motore professionale, lo store voxel e il mesher sono headless e testabili: il calcolo geometrico vive in `src/engine/`, mentre `src/world/ChunkMesher.ts` si limita a caricare i buffer nel renderer. Restano nelle fasi successive scenari multiutente in tempo reale e voxelizzazione IFC completa. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
 Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`. Per comandi e undo: `docs/comandi.md`. Per i moduli professionali: `docs/moduli.md`.
