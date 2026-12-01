@@ -35,6 +35,9 @@ Stato dopo la Fase 21: sorgenti `.ts`, configurazione strict, nessun file `.js` 
 - `src/domain/materialCatalog.ts`: catalogo materiali e mapping esplicito dagli ID voxel.
 - `src/domain/projectFormat.ts`: formato `.demoplan` versionato con RLE e CRC-32.
 - `src/world/targetCount.ts`: conteggio puro dei voxel nell'area di lavoro.
+- `src/import/objVoxelizer.ts`: parsing OBJ e voxelizzazione superficiale.
+- `src/import/ifcMetadata.ts`: estrazione dei metadati IFC.
+- `src/import/ifcGeometry.ts`: geometria IFC (estrusi, B-rep, mapped item) convertita in mesh triangolate.
 
 Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati da `src/engine/chunkMesh.ts`, che non importa Three.js, e solo in seguito `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 

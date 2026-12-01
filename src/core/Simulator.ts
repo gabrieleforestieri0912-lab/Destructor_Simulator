@@ -44,6 +44,7 @@ import { reportToPdf } from '../modules/pdfReport';
 import { reportToXlsx } from '../modules/xlsxReport';
 import { parseObj, voxeliseMesh } from '../import/objVoxelizer';
 import { parseIfcMetadata } from '../import/ifcMetadata';
+import { parseIfcGeometry } from '../import/ifcGeometry';
 import {
   decodeProject,
   describeDecodeError,
@@ -1495,14 +1496,32 @@ export class Simulator {
       try {
         const text = await file.text();
         const metadata = parseIfcMetadata(text, file.name);
+        const geometry = parseIfcGeometry(text);
         const summary = `IFC: ${metadata.totalEntities} entità, ${metadata.entityCounts.length} tipi`;
-        this.hud.toast(summary.toUpperCase(), 3000);
         logger.info('metadati IFC estratti', {
           fileName: file.name,
           totalEntities: metadata.totalEntities,
           entityTypes: metadata.entityCounts.length,
           projects: metadata.projectNames,
           buildings: metadata.buildingNames,
+        });
+        if (geometry.mesh.triangles.length === 0) {
+          this.hud.toast(`${summary.toUpperCase()} — GEOMETRIA NON RICONOSCIUTA`, 3000);
+          return;
+        }
+        const material = this.inventoryItems[this.selectedSlot] ?? MAT.CONCRETE;
+        const data = voxeliseMesh(geometry.mesh, GRID, material);
+        this.applyLoadedVoxels(
+          data,
+          `modello IFC importato (${geometry.mesh.triangles.length} triangoli)`,
+          'MODELLO IFC IMPORTATO',
+        );
+        logger.info('modello IFC importato', {
+          triangles: geometry.mesh.triangles.length,
+          vertices: geometry.mesh.vertices.length,
+          solids: geometry.solids,
+          faces: geometry.faces,
+          material,
         });
       } catch (error) {
         logger.error('importazione IFC fallita', { error });
@@ -1631,7 +1650,11 @@ export class Simulator {
     this.applyLoadedVoxels(arr, 'mappa legacy caricata');
   }
 
-  private applyLoadedVoxels(data: Uint8Array, message: string): void {
+  private applyLoadedVoxels(
+    data: Uint8Array,
+    message: string,
+    toast = 'PROGETTO CARICATO',
+  ): void {
     this.world.data.set(data);
     const targetTotal = this.world.countTargets();
     this.world.rebuildAll();
@@ -1645,7 +1668,7 @@ export class Simulator {
     this.clearStructuralMarkers();
     this.hud.setStats(this.score, this.world.percent, this.world.destroyedCount);
     logger.info(message, { voxelCount: data.length, targetTotal });
-    this.hud.toast('PROGETTO CARICATO', 1500);
+    this.hud.toast(toast, 1500);
   }
 
   updateDayNight(): void {

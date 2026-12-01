@@ -146,3 +146,9 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Compatibilità**: `VoxelWorld` continua a usare `buildChunkGeometry`; cambia solo il livello che esegue il meshing. Il comportamento visivo resta invariato.
 - **Numeri magici**: livelli di occlusione, jitter di colore, scala UV e limiti di rugosità sono costanti nominate.
 - **Limiti**: il mesher resta sincrono e viene eseguito sul thread principale; il passaggio a un worker è una fase successiva. La voxelizzazione IFC e gli scenari multiutente restano da fare.
+## Fase 22
+
+- **Ambito interpretato**: la Fase 22 aggiunge la voxelizzazione della geometria IFC, non solo dei metadati. Il parser copre `IFCEXTRUDEDAREASOLID` con profili rettangolari, circolari, arbitrari e compositi, `IFCFACETEDBREP`, `IFCMAPPEDITEM` e le catene `IFCLOCALPLACEMENT`.
+- **Approssimazioni**: i profili circolari diventano poligoni da 32 lati; le operazioni booleane usano solo il primo operando; i profili non riconosciuti vengono ignorati. La mesh risultante è una superficie, coerente con la voxelizzazione superficiale già usata per OBJ.
+- **Unità**: le coordinate IFC sono usate così come sono; il voxelizzatore adatta automaticamente il modello alla griglia, quindi millimetri e metri producono lo stesso risultato.
+- **Limiti**: non sono gestiti i profili con fori, le trasformazioni non rigide dei mapped item, le B-rep avanzate e i materiali IFC. L'importazione sostituisce il mondo corrente, come per OBJ.

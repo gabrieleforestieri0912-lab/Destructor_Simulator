@@ -49,6 +49,7 @@ Verifica completa:
 - `src/ui/` — HUD, tema, helper DOM, pannello Lit degli strumenti e pannello Lit dei moduli.
 - `src/domain/` — unità SI, catalogo materiali, formato progetto e strumenti tecnici.
 - `src/modules/` — indagine voxel, pianificazione, audit rifiuti, formazione e movimento terra.
+- `src/import/` — parsing OBJ, metadati IFC e geometria IFC verso mesh voxelizzabili.
 - `src/app/brand.ts` — nome DemoPlan configurabile e provvisorio.
 - `src/ui/theme.css`, `src/ui/theme.ts` — palette nero/arancione e variabili CSS.
 - `src/i18n/` — dizionari tipizzati italiano/inglese e applicazione `data-i18n`.
@@ -62,6 +63,6 @@ Verifica completa:
 
 ## Stato della transizione
 
-I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva, JSON completo, PDF, XLSX e confronto scenari. Sono inoltre disponibili importazione OBJ (voxelizzazione superficiale), estrazione metadati IFC, export/import di scenari in JSON, metadati persistenti nel formato v2 e un motore professionale headless. Il motore professionale, lo store voxel e il mesher sono headless e testabili: il calcolo geometrico vive in `src/engine/`, mentre `src/world/ChunkMesher.ts` si limita a caricare i buffer nel renderer. Restano nelle fasi successive scenari multiutente in tempo reale e voxelizzazione IFC completa. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
+I quattro moduli professionali sono ora disponibili come computi e pannelli operativi, con esportazione CSV della scheda attiva, JSON completo, PDF, XLSX e confronto scenari. Sono inoltre disponibili importazione OBJ (voxelizzazione superficiale), estrazione metadati IFC, export/import di scenari in JSON, metadati persistenti nel formato v2 e un motore professionale headless. Il motore professionale, lo store voxel e il mesher sono headless e testabili: il calcolo geometrico vive in `src/engine/`, mentre `src/world/ChunkMesher.ts` si limita a caricare i buffer nel renderer. Restano nelle fasi successive gli scenari multiutente in tempo reale e il passaggio del mesher a un worker. La geometria IFC viene voxelizzata per estrusi, B-rep sfaccettati e mapped item, con approssimazioni dichiarate in `docs/decisioni.md`. Il limite attuale dei crolli resta quello descritto in `docs/mondo.md`.
 
 Dettagli tecnici sulla robustezza e sul formato dei file: `docs/robustezza.md`. Per tema, brand e localizzazione: `docs/interfaccia.md`. Per strumenti e registro operazioni: `docs/strumenti.md`. Per comandi e undo: `docs/comandi.md`. Per i moduli professionali: `docs/moduli.md`.
