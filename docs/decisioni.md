@@ -169,3 +169,12 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Terminologia**: sostituiti gli ultimi riferimenti a "giocatore" con "utente" e rinominata la variabile `game` in `simulator`. Le voci storiche del CHANGELOG sono state riallineate solo dove contenevano terminologia non professionale.
 - **Immagine**: rimossa dal README l'immagine `docs/screenshot.png`, assente nel repository; non è stata generata una nuova cattura in questa fase.
 - **Limiti**: nessuna funzionalità è cambiata. Il README resta in italiano, coerentemente con la UI predefinita.
+
+## Fase 25
+
+- **Ambito interpretato**: il meshing dei chunk sporchi viene spostato in un Web Worker; `rebuildAll` resta sincrono perché è usato al caricamento del progetto e deve produrre subito tutte le geometrie.
+- **Trasferimento**: il worker riceve una slice di 18³ voxel (chunk 16³ più bordo di un voxel) per ogni chunk, non l'intero mondo. I buffer delle slice e delle mesh sono trasferiti con `postMessage`, senza copie.
+- **Fallback**: se `Worker` non è disponibile, se la costruzione fallisce o se il worker non risponde entro 2 secondi, `VoxelWorld` termina il client e torna al meshing sincrono, rimettendo in coda i chunk pendenti.
+- **Coerenza**: ogni batch porta un epoch; `clear` e `rebuildAll` incrementano l'epoch, così le risposte di richieste precedenti vengono ignorate. Un chunk reso di nuovo sporco durante l'elaborazione viene ricostruito al ciclo successivo.
+- **Prestazioni**: il batch massimo è di 48 chunk per frame. Il test di equivalenza confronta slice e lettore completo su una griglia 32³.
+- **Limiti**: non si usa `SharedArrayBuffer` né OffscreenCanvas; il worker è un modulo Vite emesso come file separato. La latenza di un frame può ritardare la comparsa di un chunk modificato. I worker non sono disponibili in ambienti di test Node, quindi il percorso worker non è coperto da test automatici: è coperto il calcolo puro della slice.

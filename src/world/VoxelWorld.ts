@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { CHUNK, GY, GRID, SX, SY, SZ, TARGET, VS } from './constants';
 import { MAT } from './materials';
-import { buildChunkGeometry, type VoxelReader } from './ChunkMesher';
+import { buildChunkGeometry, buffersToGeometry, type VoxelReader } from './ChunkMesher';
+import { extractChunkSlice } from '../engine/chunkSlice';
+import { ChunkWorkerClient } from './chunkWorkerClient';
+import type { ChunkMeshResult, ChunkSliceJob } from './chunkWorkerProtocol';
 import { createSurfaceTextures } from './textures';
 import { countTargetVoxels } from './targetCount';
 import { VoxelDataStore } from '../engine/voxelDataStore';
@@ -12,6 +15,9 @@ const CZ = Math.ceil(GRID.sz / GRID.chunk);
 const CHUNK_COUNT = CX * CY * CZ;
 const PLANE = GRID.sx * GRID.sz;
 const MAX_COMPONENT = 32000;
+
+const WORKER_BATCH_CHUNKS = 48;
+const WORKER_TIMEOUT_MS = 2000;
 
 const chunkKey = (cx: number, cy: number, cz: number): number => cx + CX * (cz + CZ * cy);
 
@@ -76,6 +82,12 @@ export class VoxelWorld implements VoxelReader {
   readonly pendingSupport = new Set<number>();
   supportTimer = 0;
 
+  private workerClient: ChunkWorkerClient | null;
+  private workerBusy = false;
+  private workerEpoch = 0;
+  private workerStartedAt = 0;
+  private readonly pendingWorker = new Set<number>();
+
   targetTotal = 0;
   destroyedTarget = 0;
   destroyedCount = 0;
@@ -136,6 +148,11 @@ export class VoxelWorld implements VoxelReader {
       envMapIntensity: 1.3,
       side: THREE.DoubleSide,
     });
+
+    this.workerClient = ChunkWorkerClient.create({
+      onResult: (epoch, results) => this.handleWorkerResult(epoch, results),
+      onFailure: () => this.disableWorker(),
+    });
   }
 
   idx(x: number, y: number, z: number): number {
@@ -177,12 +194,16 @@ export class VoxelWorld implements VoxelReader {
     return y >= GY && x >= TARGET.x0 && x <= TARGET.x1 && z >= TARGET.z0 && z <= TARGET.z1;
   }
 
-  rebuildChunk(key: number): void {
+  private chunkCoords(key: number): { cx: number; cy: number; cz: number } {
     const cx = key % CX;
     const rest = Math.floor(key / CX);
     const cz = rest % CZ;
     const cy = Math.floor(rest / CZ);
+    return { cx, cy, cz };
+  }
 
+  rebuildChunk(key: number): void {
+    const { cx, cy, cz } = this.chunkCoords(key);
     const { opaque, glass } = buildChunkGeometry(this, cx, cy, cz);
     let entry = this.chunks.get(key);
     if (!entry) {
@@ -191,6 +212,65 @@ export class VoxelWorld implements VoxelReader {
     }
     this.applyMesh(entry, 'opaque', opaque, this.material, true);
     this.applyMesh(entry, 'glass', glass, this.glassMaterial, false);
+  }
+
+  private applyChunkBuffers(key: number, result: ChunkMeshResult): void {
+    let entry = this.chunks.get(key);
+    if (!entry) {
+      entry = { opaque: null, glass: null };
+      this.chunks.set(key, entry);
+    }
+    this.applyMesh(entry, 'opaque', buffersToGeometry(result.opaque), this.material, true);
+    this.applyMesh(entry, 'glass', buffersToGeometry(result.glass), this.glassMaterial, false);
+  }
+
+  private handleWorkerResult(epoch: number, results: readonly ChunkMeshResult[]): void {
+    if (epoch !== this.workerEpoch) return;
+    this.workerBusy = false;
+    this.workerStartedAt = 0;
+    for (const result of results) {
+      if (!this.pendingWorker.delete(result.key)) continue;
+      this.applyChunkBuffers(result.key, result);
+    }
+  }
+
+  private disableWorker(): void {
+    this.workerClient?.terminate();
+    this.workerClient = null;
+    this.workerBusy = false;
+    this.workerStartedAt = 0;
+    for (const key of this.pendingWorker) this.dirty.add(key);
+    this.pendingWorker.clear();
+  }
+
+  private dispatchWorkerBatch(): void {
+    const client = this.workerClient;
+    if (client === null) return;
+
+    const keys: number[] = [];
+    for (const key of this.dirty) {
+      keys.push(key);
+      if (keys.length >= WORKER_BATCH_CHUNKS) break;
+    }
+    if (keys.length === 0) return;
+
+    const jobs: ChunkSliceJob[] = [];
+    for (const key of keys) {
+      this.dirty.delete(key);
+      this.pendingWorker.add(key);
+      const { cx, cy, cz } = this.chunkCoords(key);
+      jobs.push({
+        key,
+        cx,
+        cy,
+        cz,
+        slice: extractChunkSlice(this.data, GRID, cx, cy, cz),
+      });
+    }
+
+    this.workerBusy = true;
+    this.workerStartedAt = performance.now();
+    client.request(this.workerEpoch, jobs);
   }
 
   private applyMesh(
@@ -225,6 +305,10 @@ export class VoxelWorld implements VoxelReader {
   }
 
   rebuildAll(): void {
+    this.workerEpoch++;
+    this.workerBusy = false;
+    this.workerStartedAt = 0;
+    this.pendingWorker.clear();
     for (let key = 0; key < CHUNK_COUNT; key++) this.rebuildChunk(key);
     this.dirty.clear();
   }
@@ -259,6 +343,10 @@ export class VoxelWorld implements VoxelReader {
     this.data.fill(0);
     this.dirty.clear();
     this.pendingSupport.clear();
+    this.pendingWorker.clear();
+    this.workerEpoch++;
+    this.workerBusy = false;
+    this.workerStartedAt = 0;
     this.visit.fill(0);
     this.stamp = 1;
     this.targetTotal = 0;
@@ -543,17 +631,25 @@ export class VoxelWorld implements VoxelReader {
       this.processSupport();
     }
 
+    if (this.workerBusy && performance.now() - this.workerStartedAt > WORKER_TIMEOUT_MS) {
+      this.disableWorker();
+    }
+
     if (this.dirty.size > 0) {
-      const t0 = performance.now();
-      let rebuilt = 0;
-      while (this.dirty.size > 0) {
-        const key = this.dirty.values().next().value;
-        if (key === undefined) break;
-        this.dirty.delete(key);
-        this.rebuildChunk(key);
-        rebuilt++;
-        if (rebuilt >= 2 && performance.now() - t0 > 5) break;
-        if (rebuilt > 40) break;
+      if (this.workerClient !== null) {
+        if (!this.workerBusy) this.dispatchWorkerBatch();
+      } else {
+        const t0 = performance.now();
+        let rebuilt = 0;
+        while (this.dirty.size > 0) {
+          const key = this.dirty.values().next().value;
+          if (key === undefined) break;
+          this.dirty.delete(key);
+          this.rebuildChunk(key);
+          rebuilt++;
+          if (rebuilt >= 2 && performance.now() - t0 > 5) break;
+          if (rebuilt > 40) break;
+        }
       }
     }
   }

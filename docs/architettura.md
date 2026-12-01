@@ -8,8 +8,11 @@ Stato dopo la Fase 21: sorgenti `.ts`, configurazione strict, nessun file `.js` 
 - `src/core/errorBoundary.ts`: gestori globali e pannello errore in italiano.
 - `src/world/VoxelWorld.ts`: storage voxel (`Uint8Array`), chunk mesh, raycast e supporto BFS.
 - `src/engine/chunkMesh.ts`: mesher headless che produce buffer tipizzati senza Three.js.
+- `src/engine/chunkSlice.ts`: estrazione della slice 18³ e meshing di un chunk senza il mondo completo.
 - `src/engine/voxelDataStore.ts`: store voxel headless condiviso con il mondo.
 - `src/world/ChunkMesher.ts`: adattatore dei buffer headless a `THREE.BufferGeometry`.
+- `src/world/chunkWorker.ts`: worker che esegue il meshing fuori dal thread principale.
+- `src/world/chunkWorkerClient.ts`, `src/world/chunkWorkerProtocol.ts`: client, fallback e messaggi del worker.
 - `src/world/worldgen.ts`: generazione pavimento erba + alberi con seed.
 - `src/world/constants.ts`: configurazione griglia, dimensione voxel e spawn in metri.
 - `src/world/materials.ts`: ID materiali e proprietà di rendering/audio.
@@ -44,4 +47,4 @@ Stato dopo la Fase 21: sorgenti `.ts`, configurazione strict, nessun file `.js` 
 
 Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati da `src/engine/chunkMesh.ts`, che non importa Three.js, e solo in seguito `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 
-I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Simulator` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Il mesher è ora separato dal rendering: il calcolo geometrico vive in `engine`, il viewer si limita a caricare i buffer. Le sessioni di collaborazione scambiano scenari firmati con autore e data e li fondono in modo deterministico; non c'è un server e quindi non c'è sincronizzazione in tempo reale. Restano da completare il passaggio del mesher a un worker e un eventuale servizio di sincronizzazione. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.
+I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Simulator` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Il mesher è separato dal rendering e, per i chunk sporchi, viene eseguito in un Web Worker: il thread principale invia slice da 18³ voxel e riceve buffer trasferibili. Se il Worker non è disponibile o non risponde entro il timeout, `VoxelWorld` torna al meshing sincrono. `rebuildAll` resta sincrono perché viene usato al caricamento di un progetto. Le sessioni di collaborazione scambiano scenari firmati con autore e data e li fondono in modo deterministico; non c'è un server e quindi non c'è sincronizzazione in tempo reale. Resta da valutare solo un eventuale servizio di sincronizzazione. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.

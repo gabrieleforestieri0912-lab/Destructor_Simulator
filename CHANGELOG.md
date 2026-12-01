@@ -177,3 +177,10 @@
 - Corretto docs/controlli.md: righe unite e descrizione dell'importazione IFC aggiornata.
 - Rimossi gli ultimi riferimenti a terminologia non professionale in codice e documentazione.
 - Aggiornata la documentazione, incluso README.md, docs/controlli.md e docs/decisioni.md.
+### Fase 25 - Mesher in un Web Worker
+
+- Aggiunto src/engine/chunkSlice.ts: slice 18³ e meshing di un chunk senza il mondo completo.
+- Aggiunti worker, client e protocollo in src/world/chunkWorker*.ts, con fallback sincrono e timeout.
+- VoxelWorld invia i chunk sporchi al worker e ignora le risposte di richieste precedenti tramite epoch.
+- Aggiunti test di equivalenza tra slice e lettore completo (137 test totali).
+- Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.

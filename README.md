@@ -91,7 +91,8 @@ conseguenti.
   ambient occlusion cotta per vertice, vertex color per materiale e attributi custom
   `aRough`/`aMetal`. Il vetro è in un bucket trasparente separato.
 - **Separazione engine/viewer**: il calcolo geometrico vive in `src/engine/` e non importa
-  Three.js; `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer.
+  Three.js; `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer. I chunk
+  sporchi vengono meshati in un Web Worker con fallback sincrono.
 - **Crolli**: quando si rimuove un voxel, una BFS parte dai voxel adiacenti e verifica il
   collegamento a terra. I componenti non supportati vengono rimossi e trasformati in detriti.
   È una simulazione geometrica, non una verifica strutturale.
@@ -135,9 +136,11 @@ npm run check:colors
 
 ## Prestazioni
 
-Il costo principale è la ricostruzione delle mesh dei chunk vicini alla demolizione. Con
-l'ispezione e la demolizione vengono toccati pochi chunk per operazione; con esplosioni e
-bulldozer molti di più. Se su una macchina meno recente il frame rate scende:
+Il costo principale è la ricostruzione delle mesh dei chunk vicini alla demolizione. Il
+meshing dei chunk sporchi avviene in un Web Worker, quindi il thread principale resta libero;
+se il Worker non è disponibile si usa il percorso sincrono. Con l'ispezione e la demolizione
+vengono toccati pochi chunk per operazione; con esplosioni e bulldozer molti di più. Se su una
+macchina meno recente il frame rate scende:
 
 - ridurre i limiti di detriti e particelle in `src/world/constants.ts`;
 - abbassare il pixel ratio massimo in `Simulator.setupRenderer`;

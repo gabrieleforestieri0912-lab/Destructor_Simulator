@@ -9,7 +9,7 @@ export interface ChunkGeometry {
 }
 
 /** Adatta i buffer headless a una geometria Three.js, senza logica di meshing. */
-function toGeometry(buffers: MeshBuffers | null): THREE.BufferGeometry | null {
+export function buffersToGeometry(buffers: MeshBuffers | null): THREE.BufferGeometry | null {
   if (!buffers) return null;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(buffers.positions, 3));
@@ -30,5 +30,5 @@ export function buildChunkGeometry(
   cz: number,
 ): ChunkGeometry {
   const mesh = buildChunkMesh(world, cx, cy, cz);
-  return { opaque: toGeometry(mesh.opaque), glass: toGeometry(mesh.glass) };
+  return { opaque: buffersToGeometry(mesh.opaque), glass: buffersToGeometry(mesh.glass) };
 }
