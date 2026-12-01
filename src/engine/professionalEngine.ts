@@ -5,6 +5,7 @@ import { buildModuleReport, type ModuleReport } from '../modules/report';
 import type { VoxelSurvey } from '../modules/voxelSurvey';
 import type { Meters } from '../domain/units';
 import type { ProjectMetadata } from '../domain/projectFormat';
+import { VoxelDataStore } from './voxelDataStore';
 
 export interface ProfessionalEngineInput {
   readonly survey: VoxelSurvey;
@@ -13,6 +14,7 @@ export interface ProfessionalEngineInput {
 }
 
 export class ProfessionalEngine {
+  readonly dataStore: VoxelDataStore;
   private survey: VoxelSurvey | null = null;
   private actions: readonly ToolAction[] = [];
   private designLevelM: Meters;
@@ -26,8 +28,9 @@ export class ProfessionalEngine {
   scenarios: ScenarioSnapshot[] = [];
   selectedScenarioId: string | null = null;
 
-  constructor(initialDesignLevelM: Meters) {
+  constructor(initialDesignLevelM: Meters, dataStore?: VoxelDataStore) {
     this.designLevelM = initialDesignLevelM;
+    this.dataStore = dataStore ?? new VoxelDataStore();
   }
 
   setWorldData(survey: VoxelSurvey): void {

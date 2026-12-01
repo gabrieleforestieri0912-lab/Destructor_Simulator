@@ -129,3 +129,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 16 aggiunge l'export/import di scenari in JSON per la condivisione tra utenti, senza backend. Non vengono ancora aggiunti IFC completo, scenari multiutente in tempo reale o separazione completa ngine/iewer/modules.
 - **Formato**: il file contiene versione, nome progetto, data di esportazione e lista di scenari. L'importazione valida il formato e aggiunge gli scenari fino al limite di cinque.
 - **Limiti**: non c'è sincronizzazione in tempo reale né controllo di concorrenza. Gli scenari importati non vengono salvati nel file .demoplan.
+## Fase 18
+
+- **Ambito interpretato**: la Fase 18 aggiunge un store voxel headless (src/engine/voxelDataStore.ts) che possiede i dati e le operazioni base senza dipendenze dal DOM. Non completa ancora la separazione ngine/iewer/modules.
+- **Separazione parziale**: il motore professionale accetta un VoxelDataStore opzionale. Il Simulator continua a possedere il VoxelWorld (Three.js) per il rendering.
+- **Limiti**: il mesher e il rendering restano nel viewer. La separazione completa richiede di rendere il mesher indipendente dal rendering.

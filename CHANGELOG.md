@@ -141,3 +141,9 @@
 - Aggiunti pulsanti **ESPORTA SCENARI** e **IMPORTA SCENARI** nel pannello.
 - Aggiunti test sull'export/import (102 test totali).
 - Aggiornata la documentazione, incluso docs/decisioni.md.
+### Fase 18 — Store voxel headless
+
+- Aggiunto src/engine/voxelDataStore.ts: store voxel senza dipendenze dal DOM.
+- Il motore professionale accetta un VoxelDataStore opzionale.
+- Aggiunti test sullo store (106 test totali).
+- Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
