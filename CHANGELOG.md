@@ -158,9 +158,16 @@
 - src/world/ChunkMesher.ts diventa un adattatore da buffer a THREE.BufferGeometry.
 - Aggiunti test sul mesher (113 test totali).
 - Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
-### Fase 22 — Voxelizzazione IFC
+### Fase 22 - Voxelizzazione IFC
 
 - Aggiunto src/import/ifcGeometry.ts: estrusi, B-rep sfaccettati, mapped item e placement.
 - Il comando G ora voxelizza la geometria IFC e non solo i metadati.
 - Aggiunti test sulla geometria IFC (122 test totali).
 - Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
+### Fase 23 - Sessioni di collaborazione
+
+- Aggiunto src/modules/collaboration.ts: sessioni versionate con autore e data, fusione deterministica per scenario.
+- Aggiunto il nome collaboratore persistente e i comandi esporta/importa sessione nella scheda Scenari.
+- Validazione condivisa degli scenari in src/modules/scenario.ts, senza asserzioni di tipo.
+- Aggiunti test sulle sessioni (131 test totali).
+- Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.

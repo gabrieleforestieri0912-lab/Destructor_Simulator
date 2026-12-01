@@ -59,6 +59,11 @@ export const en: Readonly<Record<TranslationKey, string>> = Object.freeze({
   'module.scenario.comparison': 'Comparison with current scenario',
   'module.scenario.base': 'Base scenario',
   'module.scenario.disclaimer': 'Indicative comparison between scenarios calculated by the software.',
+  'module.session.collaborator': 'Collaborator',
+  'module.session.export': 'EXPORT SESSION',
+  'module.session.import': 'IMPORT SESSION',
+  'module.session.note':
+    'The session shares scenarios with author and date. Real-time synchronisation requires a dedicated service.',
   'module.empty': 'No data available.',
   'module.phase': 'Phase',
   'module.quote': 'Levels',

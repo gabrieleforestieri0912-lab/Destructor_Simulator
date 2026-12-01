@@ -81,7 +81,7 @@ Il report è una fotografia del calcolo più recente. Dopo una modifica al mondo
 - I crolli restano una BFS sulla connessione a terra: non sono verifica strutturale.
 - Le stime usano valori predefiniti del catalogo, da verificare.
 - Il pannello mostra l'ultimo calcolo: dopo una modifica al mondo va premuto **RICALCOLA**.
-- Sono disponibili report CSV e JSON; PDF/XLSX, import IFC/OBJ e scenari multiutente restano nelle fasi successive.
+- Sono disponibili report CSV, JSON, PDF e XLSX; import OBJ/IFC e sessioni di collaborazione sono descritti più sotto.
 - I moduli non modificano il mondo e non producono comandi reversibili.
 
 ## Scenari locali
@@ -91,4 +91,14 @@ src/modules/scenario.ts permette di salvare fino a cinque istantanee dei risulta
 - Ogni istantanea conserva totali di pianificazione, audit rifiuti e movimento terra, oltre alla quota di progetto e alla data.
 - La scheda **Scenari** del pannello moduli permette di salvare, selezionare, eliminare e esportare il confronto.
 - L'esportazione produce un CSV con base, attuale e delta per ogni voce principale.
-- Gli scenari sono in memoria: non vengono salvati nel file .demoplan e non sono sincronizzati tra utenti.
+- Gli scenari sono in memoria: non vengono salvati nel file .demoplan.
+
+## Sessioni di collaborazione
+
+src/modules/collaboration.ts scambia gli scenari tra persone tramite un file JSON versionato (`demoplan-session`).
+
+- Ogni scenario condiviso porta con sé l'autore (nome normalizzato e identificativo stabile) e la data di revisione.
+- L'importazione fonde la sessione ricevuta con quella locale per identificativo di scenario: vince la revisione con data più recente, le altre vengono contate come ignorate.
+- Il nome del collaboratore si imposta nella scheda **Scenari** e resta nel browser tramite `localStorage`; se l'archiviazione non è disponibile vale solo per la sessione corrente.
+- La fusione è deterministica e offline: **non è una sincronizzazione in tempo reale**. Due persone che modificano lo stesso scenario senza scambiarsi il file possono sovrascriversi; per la collaborazione simultanea serve un servizio dedicato.
+- Il numero di scenari resta limitato a cinque anche dopo la fusione; gli scenari in eccesso vengono ignorati e conteggiati.

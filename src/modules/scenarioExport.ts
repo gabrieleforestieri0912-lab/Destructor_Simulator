@@ -1,4 +1,4 @@
-import type { ScenarioSnapshot } from '../modules/scenario';
+import { parseScenarioSnapshot, type ScenarioSnapshot } from './scenario';
 
 export const SCENARIO_EXPORT_VERSION = 1;
 
@@ -41,14 +41,9 @@ export function parseScenarioExport(text: string): ScenarioExport | null {
   if (!Array.isArray(obj.scenarios)) return null;
   const scenarios: ScenarioSnapshot[] = [];
   for (const item of obj.scenarios) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
-    const s = item as Record<string, unknown>;
-    if (typeof s.id !== 'string' || typeof s.label !== 'string' || typeof s.capturedAt !== 'string') return null;
-    if (typeof s.designLevelM !== 'number' || !Number.isFinite(s.designLevelM)) return null;
-    if (typeof s.planning !== 'object' || s.planning === null) return null;
-    if (typeof s.waste !== 'object' || s.waste === null) return null;
-    if (typeof s.earthworks !== 'object' || s.earthworks === null) return null;
-    scenarios.push(s as unknown as ScenarioSnapshot);
+    const scenario = parseScenarioSnapshot(item);
+    if (scenario === null) return null;
+    scenarios.push(scenario);
   }
   return {
     version: SCENARIO_EXPORT_VERSION,

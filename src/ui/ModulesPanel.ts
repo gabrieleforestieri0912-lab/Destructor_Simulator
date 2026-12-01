@@ -65,6 +65,7 @@ export class ModulesPanel extends LitElement {
     canSaveScenario: { type: Boolean, attribute: 'can-save-scenario' },
     scenarios: { attribute: false },
     selectedScenarioId: { type: String, attribute: 'selected-scenario-id' },
+    collaboratorName: { type: String, attribute: 'collaborator-name' },
   };
 
   static override styles = css`
@@ -171,7 +172,8 @@ export class ModulesPanel extends LitElement {
       color: var(--muted);
       line-height: 1.35;
     }
-    input[type='number'] {
+    input[type='number'],
+    input[type='text'] {
       width: 90px;
       font: inherit;
       color: var(--text);
@@ -179,6 +181,9 @@ export class ModulesPanel extends LitElement {
       border: 1px solid var(--panel-border);
       border-radius: 4px;
       padding: 2px 4px;
+    }
+    input[type='text'] {
+      width: 130px;
     }
   `;
 
@@ -193,6 +198,7 @@ export class ModulesPanel extends LitElement {
   canSaveScenario = false;
   scenarios: ScenarioSnapshot[] = [];
   selectedScenarioId: string | null = null;
+  collaboratorName = '';
 
   /** Callback imperativi: il pannello non conosce il Simulator. */
   onRefresh: (() => void) | null = null;
@@ -207,6 +213,9 @@ export class ModulesPanel extends LitElement {
   onExportScenario: (() => void) | null = null;
   onExportScenarios: (() => void) | null = null;
   onImportScenarios: (() => void) | null = null;
+  onExportSession: (() => void) | null = null;
+  onImportSession: (() => void) | null = null;
+  onCollaboratorChange: ((name: string) => void) | null = null;
 
   override render() {
     return html`
@@ -462,6 +471,22 @@ export class ModulesPanel extends LitElement {
           ${t('module.scenario.importAll')}
         </button>
       </div>
+      <div class="section">
+        <div class="row">
+          <label for="collaborator">${t('module.session.collaborator')}</label>
+          <input
+            id="collaborator"
+            type="text"
+            .value=${this.collaboratorName}
+            @change=${this.handleCollaboratorChange}
+          />
+        </div>
+        <div class="actions">
+          <button @click=${this.handleExportSession}>${t('module.session.export')}</button>
+          <button @click=${this.handleImportSession}>${t('module.session.import')}</button>
+        </div>
+        <div class="note">${t('module.session.note')}</div>
+      </div>
       ${
         this.scenarios.length === 0
           ? html`<div class="note">${t('module.scenario.empty')}</div>`
@@ -517,6 +542,20 @@ export class ModulesPanel extends LitElement {
 
   private handleImportScenarios(): void {
     this.onImportScenarios?.();
+  }
+
+  private handleCollaboratorChange(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    this.onCollaboratorChange?.(target.value);
+  }
+
+  private handleExportSession(): void {
+    this.onExportSession?.();
+  }
+
+  private handleImportSession(): void {
+    this.onImportSession?.();
   }
 }
 

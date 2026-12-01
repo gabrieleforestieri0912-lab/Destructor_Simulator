@@ -28,6 +28,15 @@ import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
 import { parseScenarioExport, scenarioExportToJson, exportScenarios } from '../modules/scenarioExport';
+import { MAX_SCENARIOS } from '../modules/scenario';
+import {
+  collaborationSessionToJson,
+  collaboratorFromName,
+  createCollaborationSession,
+  mergeCollaborationSessions,
+  parseCollaborationSession,
+  type Collaborator,
+} from '../modules/collaboration';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import type { EarthworksEstimate } from '../modules/earthworks';
 import type { DemolitionPlan } from '../modules/planning';
@@ -56,6 +65,8 @@ import { GRID, GROUND_LEVEL, GY, SPAWN, TARGET, VS, SY } from '../world/constant
 
 type SimulatorState = 'menu' | 'playing' | 'paused' | 'loading';
 type CameraMode = 'first' | 'third' | 'front';
+
+const COLLABORATOR_STORAGE_KEY = 'demoplan.collaborator';
 
 interface SimConfig {
   quality: string;
@@ -142,6 +153,7 @@ export class Simulator {
   private readonly moon: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   readonly sunDir: THREE.Vector3;
   private engine: ProfessionalEngine;
+  private collaborator: Collaborator;
   private readonly world: VoxelWorld;
   private readonly hud: HUD;
   private readonly toolPanel: ToolPanel;
@@ -274,10 +286,15 @@ export class Simulator {
     this.modulesPanel.onExportScenario = () => this.exportScenarioComparison();
     this.modulesPanel.onExportScenarios = () => this.exportScenariosJson();
     this.modulesPanel.onImportScenarios = () => this.importScenariosJson();
+    this.modulesPanel.onExportSession = () => this.exportSession();
+    this.modulesPanel.onImportSession = () => this.importSession();
+    this.modulesPanel.onCollaboratorChange = (name) => this.setCollaboratorName(name);
     this.syncToolPanel();
     this.audio = new AudioEngine();
     this.world = new VoxelWorld(this.scene, this.renderer);
     this.engine = new ProfessionalEngine(meters(GROUND_LEVEL * VS), this.world.dataStore);
+    this.collaborator = this.readCollaborator();
+    this.modulesPanel.collaboratorName = this.collaborator.name;
     this.syncModulesPanel();
     this.renderRadius = 4;
 
@@ -1222,11 +1239,89 @@ export class Simulator {
           this.hud.toast('FILE SCENARI NON VALIDO', 2500);
           return;
         }
-        this.engine.scenarios = [...this.engine.scenarios, ...parsed.scenarios].slice(0, 5);
+        this.engine.scenarios = [...this.engine.scenarios, ...parsed.scenarios].slice(0, MAX_SCENARIOS);
         this.syncModulesPanel();
         this.hud.toast('SCENARI IMPORTATI', 1200);
       } catch (error) {
         logger.error('importazione scenari fallita', { error });
+        this.hud.toast('IMPORTAZIONE FALLITA', 2500);
+      }
+    });
+    input.click();
+  }
+
+  private readCollaborator(): Collaborator {
+    try {
+      return collaboratorFromName(window.localStorage.getItem(COLLABORATOR_STORAGE_KEY) ?? '');
+    } catch {
+      return collaboratorFromName('');
+    }
+  }
+
+  private setCollaboratorName(name: string): void {
+    this.collaborator = collaboratorFromName(name);
+    try {
+      window.localStorage.setItem(COLLABORATOR_STORAGE_KEY, this.collaborator.name);
+    } catch {
+      // Archiviazione non disponibile: il nome resta valido per la sessione corrente.
+    }
+    this.modulesPanel.collaboratorName = this.collaborator.name;
+    this.hud.toast('COLLABORATORE AGGIORNATO', 1200);
+  }
+
+  private exportSession(): void {
+    if (this.engine.scenarios.length === 0) {
+      this.hud.toast('NESSUNO SCENARIO DA CONDIVIDERE', 1500);
+      return;
+    }
+    const session = createCollaborationSession(this.engine.scenarios, this.collaborator, this.simName);
+    try {
+      downloadTextFile(
+        'demoplan-sessione.json',
+        collaborationSessionToJson(session),
+        'application/json;charset=utf-8',
+      );
+      this.hud.toast('SESSIONE ESPORTATA', 1200);
+      logger.info('sessione esportata', {
+        scenarios: session.scenarios.length,
+        collaborator: this.collaborator.id,
+      });
+    } catch (error) {
+      logger.error('esportazione sessione fallita', { error });
+      this.hud.toast('ESPORTAZIONE FALLITA', 2500);
+    }
+  }
+
+  private importSession(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.addEventListener('change', async (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const file = target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const incoming = parseCollaborationSession(text);
+        if (incoming === null) {
+          this.hud.toast('SESSIONE NON VALIDA', 2500);
+          return;
+        }
+        const local = createCollaborationSession(this.engine.scenarios, this.collaborator, this.simName);
+        const merge = mergeCollaborationSessions(local, incoming);
+        this.engine.scenarios = merge.session.scenarios.map((entry) => entry.scenario);
+        this.engine.selectedScenarioId = null;
+        this.syncModulesPanel();
+        this.hud.toast(`SESSIONE: +${merge.added} ~${merge.updated}`, 2000);
+        logger.info('sessione importata', {
+          added: merge.added,
+          updated: merge.updated,
+          ignored: merge.ignored,
+          total: this.engine.scenarios.length,
+        });
+      } catch (error) {
+        logger.error('importazione sessione fallita', { error });
         this.hud.toast('IMPORTAZIONE FALLITA', 2500);
       }
     });

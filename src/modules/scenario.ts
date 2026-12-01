@@ -112,6 +112,104 @@ export function compareScenarios(base: ScenarioSnapshot, current: ScenarioSnapsh
   };
 }
 
+function readRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function numberField(record: Record<string, unknown>, key: string): number | null {
+  const value = record[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function readPlanning(value: unknown): ScenarioSnapshot['planning'] | null {
+  const record = readRecord(value);
+  if (record === null) return null;
+  const totalVoxels = numberField(record, 'totalVoxels');
+  const totalVolumeM3 = numberField(record, 'totalVolumeM3');
+  const totalEstimatedMassKg = numberField(record, 'totalEstimatedMassKg');
+  if (totalVoxels === null || totalVolumeM3 === null || totalEstimatedMassKg === null) return null;
+  return { totalVoxels, totalVolumeM3, totalEstimatedMassKg };
+}
+
+function readWaste(value: unknown): ScenarioSnapshot['waste'] | null {
+  const record = readRecord(value);
+  if (record === null) return null;
+  const totalVoxels = numberField(record, 'totalVoxels');
+  const totalVolumeM3 = numberField(record, 'totalVolumeM3');
+  const totalMassTonnes = numberField(record, 'totalMassTonnes');
+  const recoverableMassTonnes = numberField(record, 'recoverableMassTonnes');
+  const disposalCostEuros = numberField(record, 'disposalCostEuros');
+  const recoveryRevenueEuros = numberField(record, 'recoveryRevenueEuros');
+  const co2Kg = numberField(record, 'co2Kg');
+  const missingWasteCodes = numberField(record, 'missingWasteCodes');
+  if (
+    totalVoxels === null ||
+    totalVolumeM3 === null ||
+    totalMassTonnes === null ||
+    recoverableMassTonnes === null ||
+    disposalCostEuros === null ||
+    recoveryRevenueEuros === null ||
+    co2Kg === null ||
+    missingWasteCodes === null
+  ) {
+    return null;
+  }
+  return {
+    totalVoxels,
+    totalVolumeM3,
+    totalMassTonnes,
+    recoverableMassTonnes,
+    disposalCostEuros,
+    recoveryRevenueEuros,
+    co2Kg,
+    missingWasteCodes,
+  };
+}
+
+function readEarthworks(value: unknown): ScenarioSnapshot['earthworks'] | null {
+  const record = readRecord(value);
+  if (record === null) return null;
+  const designLevelM = numberField(record, 'designLevelM');
+  const cutVolumeM3 = numberField(record, 'cutVolumeM3');
+  const fillVolumeM3 = numberField(record, 'fillVolumeM3');
+  const netVolumeM3 = numberField(record, 'netVolumeM3');
+  const estimatedNetMassTonnes = numberField(record, 'estimatedNetMassTonnes');
+  if (
+    designLevelM === null ||
+    cutVolumeM3 === null ||
+    fillVolumeM3 === null ||
+    netVolumeM3 === null ||
+    estimatedNetMassTonnes === null
+  ) {
+    return null;
+  }
+  return { designLevelM, cutVolumeM3, fillVolumeM3, netVolumeM3, estimatedNetMassTonnes };
+}
+
+/** Valida e ricostruisce uno scenario senza ricorrere ad asserzioni di tipo. */
+export function parseScenarioSnapshot(value: unknown): ScenarioSnapshot | null {
+  const record = readRecord(value);
+  if (record === null) return null;
+  if (typeof record.id !== 'string' || typeof record.label !== 'string' || typeof record.capturedAt !== 'string') {
+    return null;
+  }
+  const designLevelM = numberField(record, 'designLevelM');
+  const planning = readPlanning(record.planning);
+  const waste = readWaste(record.waste);
+  const earthworks = readEarthworks(record.earthworks);
+  if (designLevelM === null || planning === null || waste === null || earthworks === null) return null;
+  return {
+    id: record.id,
+    label: record.label,
+    capturedAt: record.capturedAt,
+    designLevelM,
+    planning,
+    waste,
+    earthworks,
+  };
+}
+
 const CSV_SEPARATOR = ';';
 const CSV_NEWLINE = '\r\n';
 

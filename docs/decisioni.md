@@ -146,9 +146,18 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Compatibilità**: `VoxelWorld` continua a usare `buildChunkGeometry`; cambia solo il livello che esegue il meshing. Il comportamento visivo resta invariato.
 - **Numeri magici**: livelli di occlusione, jitter di colore, scala UV e limiti di rugosità sono costanti nominate.
 - **Limiti**: il mesher resta sincrono e viene eseguito sul thread principale; il passaggio a un worker è una fase successiva. La voxelizzazione IFC e gli scenari multiutente restano da fare.
+
 ## Fase 22
 
 - **Ambito interpretato**: la Fase 22 aggiunge la voxelizzazione della geometria IFC, non solo dei metadati. Il parser copre `IFCEXTRUDEDAREASOLID` con profili rettangolari, circolari, arbitrari e compositi, `IFCFACETEDBREP`, `IFCMAPPEDITEM` e le catene `IFCLOCALPLACEMENT`.
 - **Approssimazioni**: i profili circolari diventano poligoni da 32 lati; le operazioni booleane usano solo il primo operando; i profili non riconosciuti vengono ignorati. La mesh risultante è una superficie, coerente con la voxelizzazione superficiale già usata per OBJ.
 - **Unità**: le coordinate IFC sono usate così come sono; il voxelizzatore adatta automaticamente il modello alla griglia, quindi millimetri e metri producono lo stesso risultato.
 - **Limiti**: non sono gestiti i profili con fori, le trasformazioni non rigide dei mapped item, le B-rep avanzate e i materiali IFC. L'importazione sostituisce il mondo corrente, come per OBJ.
+
+## Fase 23
+
+- **Ambito interpretato**: la Fase 23 realizza la collaborazione multiutente senza backend, tramite file di sessione versionati (`demoplan-session`). Ogni scenario condiviso porta autore e data di revisione; l'importazione fonde le sessioni per identificativo di scenario e vince la revisione più recente.
+- **Perché non in tempo reale**: un servizio di sincronizzazione richiederebbe autenticazione, persistenza e gestione dei conflitti lato server, fuori dal perimetro di un'applicazione statica. La fusione offline è deterministica e verificabile con test; la sincronizzazione in tempo reale resta documentata come dipendente da un servizio dedicato.
+- **Conflitti**: a parità di data vince la revisione locale, così la fusione non dipende dall'ordine dei file. Le revisioni ignorate vengono conteggiate e mostrate all'utente.
+- **Identità**: il collaboratore è un nome normalizzato con identificativo stabile ricavato dal nome, salvato in `localStorage`. Non è autenticazione: chiunque può scegliere un nome, quindi non va usato come firma legale.
+- **Limiti**: gli scenari restano in memoria e non entrano nel file `.demoplan`; due modifiche simultanee allo stesso scenario richiedono uno scambio esplicito del file. Il limite di cinque scenari vale anche dopo la fusione.

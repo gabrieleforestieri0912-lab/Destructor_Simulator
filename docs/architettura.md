@@ -26,6 +26,9 @@ Stato dopo la Fase 21: sorgenti `.ts`, configurazione strict, nessun file `.js` 
 - `src/modules/wasteAudit.ts`: computo rifiuti per categoria di catalogo.
 - `src/modules/training.ts`: avanzamento dell'esercitazione, senza certificazione.
 - `src/modules/earthworks.ts`: taglio, riempimento e bilancio geometrico.
+- `src/modules/scenario.ts`: istantanee dei risultati e confronto con lo scenario attuale.
+- `src/modules/scenarioExport.ts`: formato JSON versionato per esportare e importare scenari.
+- `src/modules/collaboration.ts`: sessioni con autore, validazione e fusione deterministica.
 - `src/modules/report.ts`: report versionato con metadati e export CSV/JSON.
 - `src/ui/download.ts`: salvataggio locale dei file di report.
 - `src/app/brand.ts`: identità DemoPlan configurabile.
@@ -41,4 +44,4 @@ Stato dopo la Fase 21: sorgenti `.ts`, configurazione strict, nessun file `.js` 
 
 Il mondo è memorizzato come array di ID materiale; i chunk da 16³ vengono meshati da `src/engine/chunkMesh.ts`, che non importa Three.js, e solo in seguito `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer. Le dipendenze puntano verso il basso: `domain` non accede al DOM, `world` non accede al DOM, `ui` non modifica il mondo.
 
-I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Simulator` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Il mesher è ora separato dal rendering: il calcolo geometrico vive in `engine`, il viewer si limita a caricare i buffer. Restano da completare la voxelizzazione IFC, gli scenari multiutente e i worker. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.
+I moduli professionali sono calcoli puri in `src/modules/` e non accedono al DOM; `Simulator` fornisce loro i dati del mondo e assegna i risultati al pannello Lit. `src/modules/report.ts` serializza gli stessi risultati in CSV/JSON e `src/ui/download.ts` gestisce il salvataggio locale. Il mesher è ora separato dal rendering: il calcolo geometrico vive in `engine`, il viewer si limita a caricare i buffer. Le sessioni di collaborazione scambiano scenari firmati con autore e data e li fondono in modo deterministico; non c'è un server e quindi non c'è sincronizzazione in tempo reale. Restano da completare il passaggio del mesher a un worker e un eventuale servizio di sincronizzazione. Il formato progetto `.demoplan` è descritto in `docs/robustezza.md`, gli strumenti in `docs/strumenti.md`, l'undo in `docs/comandi.md` e i moduli in `docs/moduli.md`.

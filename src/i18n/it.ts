@@ -57,6 +57,11 @@ export const it = {
   'module.scenario.comparison': 'Confronto con lo scenario attuale',
   'module.scenario.base': 'Scenario base',
   'module.scenario.disclaimer': 'Confronto indicativo tra scenari calcolati dal software.',
+  'module.session.collaborator': 'Collaboratore',
+  'module.session.export': 'ESPORTA SESSIONE',
+  'module.session.import': 'IMPORTA SESSIONE',
+  'module.session.note':
+    'La sessione condivide gli scenari con autore e data. La sincronizzazione in tempo reale richiede un servizio dedicato.',
   'module.empty': 'Nessun dato disponibile.',
   'module.phase': 'Fase',
   'module.quote': 'Quote',
