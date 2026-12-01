@@ -829,7 +829,7 @@ export class Simulator {
       this.simName = name;
       this.config = { quality, gravity, radius, collapses, drops };
       this.renderRadius = radius;
-      // applica gravità al giocatore
+      // applica la gravità all'utente
       this.player.gravity = gravity;
       document.title = `${this.simName} — ${BRAND.name}`;
       this.start(seed);
@@ -882,7 +882,7 @@ export class Simulator {
     document.addEventListener('mousedown', (e) => {
       const locked = document.pointerLockElement === this.canvas;
       if (this.state !== 'playing') return;
-      // se il pointer lock non è disponibile, si gioca cliccando direttamente sul canvas
+      // se il pointer lock non è disponibile, si interagisce cliccando direttamente sul canvas
       if (!locked && e.target !== this.canvas) return;
       if (!locked) {
         const now = performance.now();

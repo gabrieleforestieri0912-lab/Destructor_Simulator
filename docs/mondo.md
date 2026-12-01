@@ -40,4 +40,4 @@ I crolli attuali si basano solo sulla connessione a terra dei voxel (BFS), non s
 
 La percentuale di avanzamento usa l'area di lavoro definita in `TARGET`; il conteggio iniziale è collegato a creazione e importazione del progetto dalla Fase 2 (`src/world/targetCount.ts`).
 
-La minimappa in alto a destra mostra il livello superficiale reale e riflette le modifiche del giocatore; la scala è ricavata da `GRID`, non da costanti fisse.
+La minimappa in alto a destra mostra il livello superficiale reale e riflette le modifiche dell'utente; la scala è ricavata da `GRID`, non da costanti fisse.

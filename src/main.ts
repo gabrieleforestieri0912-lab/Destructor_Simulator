@@ -14,10 +14,10 @@ try {
   applyTheme();
   applyI18n();
   applyBrand(getLocale());
-  const game = new Simulator();
+  const simulator = new Simulator();
   if (import.meta.env.DEV) {
     const devWindow = window as Window & { __destructor?: Simulator };
-    devWindow.__destructor = game;
+    devWindow.__destructor = simulator;
   }
 } catch (error) {
   reportError(error, 'error', { logger });

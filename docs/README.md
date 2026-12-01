@@ -1,4 +1,4 @@
-# Destructor Simulator — fase di transizione verso DemoPlan
+# DemoPlan — stato della transizione
 
 Il repository è in migrazione verso **DemoPlan**, software tecnico per pianificazione demolizioni, audit rifiuti, formazione e movimento terra. Dopo la Fase 7 l'applicazione esistente resta funzionante, con sorgenti TypeScript strict, grandezze fisiche in unità SI, log strutturati, gestione degli errori, salvataggio in formato binario versionato, tema nero/arancione, interfaccia localizzabile (italiano predefinito), strumenti tecnici neutri, comandi reversibili con registro operazioni, quattro moduli professionali di analisi e report esportabili in CSV/JSON.
 

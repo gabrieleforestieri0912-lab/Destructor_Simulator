@@ -17,7 +17,7 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Catalogo materiali**: i valori predefiniti (densità, costi, recupero, CO₂) sono segnaposto esplicitamente marcati `valori predefiniti, da verificare`; `wasteCode` è volutamente vuoto perché l'utente deve compilarlo. Nessun valore è presentato come normativo o ufficiale.
 - **Mapping materiali**: la mappa ID voxel → categoria catalogo è esplicita e testata. I materiali decorativi sono associati a categorie di rifiuto plausibili; per LED/lampade si usa la categoria "Apparecchiature elettriche", da verificare in sede di audit.
 - **Rimozione anticipata di `Tools.js` e `Bulldozer.js`**: erano già orfani (nessun import da `Simulator.ts`) e sono stati rimossi in anticipo rispetto alla Fase 3 per evitare di convertire a TypeScript codice morto. La Fase 3 introdurrà gli strumenti neutri richiesti.
-- **HUD**: è stato unificato l'aggiornamento dell'inventario in `setInventoryCounts`; i resti relativi a hotbar, armi, veicolo e vita del giocatore sono stati rimossi. Le chiamate obsolete in `Simulator` vengono eliminate durante la conversione a TypeScript.
+- **HUD**: è stato unificato l'aggiornamento dell'inventario in `setInventoryCounts`; i resti relativi a hotbar, armi, veicolo e vita dell'utente sono stati rimossi. Le chiamate obsolete in `Simulator` vengono eliminate durante la conversione a TypeScript.
 - **Accesso DOM**: introdotto `requireElement<T>(id)` con errore descrittivo, invece di `getElementById(...)!`.
 
 ## Fase 2
@@ -161,3 +161,11 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Conflitti**: a parità di data vince la revisione locale, così la fusione non dipende dall'ordine dei file. Le revisioni ignorate vengono conteggiate e mostrate all'utente.
 - **Identità**: il collaboratore è un nome normalizzato con identificativo stabile ricavato dal nome, salvato in `localStorage`. Non è autenticazione: chiunque può scegliere un nome, quindi non va usato come firma legale.
 - **Limiti**: gli scenari restano in memoria e non entrano nel file `.demoplan`; due modifiche simultanee allo stesso scenario richiedono uno scambio esplicito del file. Il limite di cinque scenari vale anche dopo la fusione.
+
+## Fase 24
+
+- **Ambito interpretato**: la Fase 24 allinea il README radice allo stato reale del software. Il documento era fermo alla versione precedente: griglia `128 × 48 × 128`, sorgenti `.js`, nessun salvataggio e terminologia non professionale.
+- **Contenuto**: il README descrive DemoPlan, le funzioni disponibili (moduli, report, scenari, sessioni, import OBJ/IFC, salvataggio), i comandi aggiornati, la struttura TypeScript e i limiti dichiarati.
+- **Terminologia**: sostituiti gli ultimi riferimenti a "giocatore" con "utente" e rinominata la variabile `game` in `simulator`. Le voci storiche del CHANGELOG sono state riallineate solo dove contenevano terminologia non professionale.
+- **Immagine**: rimossa dal README l'immagine `docs/screenshot.png`, assente nel repository; non è stata generata una nuova cattura in questa fase.
+- **Limiti**: nessuna funzionalità è cambiata. Il README resta in italiano, coerentemente con la UI predefinita.

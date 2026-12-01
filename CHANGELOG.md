@@ -46,7 +46,7 @@
 - Aggiunto `src/core/actionLog.ts`: registro operazioni con sequenza, timestamp ISO e limite di 50 voci. Non è ancora un sistema undo.
 - Aggiunto `src/ui/ToolPanel.ts`: web component Lit `<demoplan-tool-panel>` con strumenti, materiale, ispezione, registro e dichiarazione sui crolli BFS.
 - Aggiunta la dipendenza `lit` senza decorator TypeScript; l'HUD imperativo resta invariato.
-- Etichette da gioco sostituite con termini tecnici; rimossi i pannelli morti vita e bulldozer.
+- Etichette non professionali sostituite con termini tecnici; rimossi i pannelli non più utilizzati.
 - Aggiunti test su strumenti e registro operazioni (44 test totali).
 - Aggiornata la documentazione, incluso `docs/strumenti.md`.
 
@@ -69,7 +69,7 @@
 - Aggiunto `src/modules/earthworks.ts`: taglio, riempimento e bilancio netto rispetto alla quota di progetto.
 - Aggiunto `src/ui/ModulesPanel.ts` (`<demoplan-modules-panel>`), aperto con `F`, con schede per i quattro moduli e quota di progetto modificabile.
 - La scansione viene eseguita su richiesta e memorizzata; il pannello offre **RICALCOLA**.
-- I tasti di gioco vengono ignorati mentre un campo numerico ha il fuoco.
+- I tasti della simulazione vengono ignorati mentre un campo numerico ha il fuoco.
 - Aggiunti test su indagine, pianificazione, audit, formazione e movimento terra (74 test totali).
 - Aggiornata la documentazione, incluso `docs/moduli.md`.
 
@@ -171,3 +171,9 @@
 - Validazione condivisa degli scenari in src/modules/scenario.ts, senza asserzioni di tipo.
 - Aggiunti test sulle sessioni (131 test totali).
 - Aggiornata la documentazione, incluso docs/moduli.md e docs/decisioni.md.
+### Fase 24 - README e terminologia professionale
+
+- Riscritto README.md su DemoPlan: griglia reale, funzioni, comandi, struttura TypeScript e limiti dichiarati.
+- Corretto docs/controlli.md: righe unite e descrizione dell'importazione IFC aggiornata.
+- Rimossi gli ultimi riferimenti a terminologia non professionale in codice e documentazione.
+- Aggiornata la documentazione, incluso README.md, docs/controlli.md e docs/decisioni.md.
