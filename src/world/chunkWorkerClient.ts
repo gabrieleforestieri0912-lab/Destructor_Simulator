@@ -1,4 +1,13 @@
-import type { ChunkMeshResult, ChunkSliceJob, ChunkSliceRequest, ChunkSliceResponse } from './chunkWorkerProtocol';
+import type { GridDimensions } from '../engine/chunkSlice';
+import type {
+  ChunkKeyJob,
+  ChunkMeshResult,
+  ChunkSharedMeshRequest,
+  ChunkSliceJob,
+  ChunkSliceRequest,
+  ChunkSliceResponse,
+  ShareWorldRequest,
+} from './chunkWorkerProtocol';
 
 export interface ChunkWorkerHandlers {
   readonly onResult: (epoch: number, results: readonly ChunkMeshResult[]) => void;
@@ -37,6 +46,18 @@ export class ChunkWorkerClient {
     }
   }
 
+  /** Condivide il mondo voxel con il worker; restituisce false se l'invio fallisce. */
+  share(data: SharedArrayBuffer, grid: GridDimensions): boolean {
+    if (this.terminated) return false;
+    try {
+      const request: ShareWorldRequest = { type: 'share', grid, data };
+      this.worker.postMessage(request);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   request(epoch: number, jobs: readonly ChunkSliceJob[]): void {
     if (this.terminated || jobs.length === 0) return;
     const request: ChunkSliceRequest = { type: 'mesh', epoch, jobs };
@@ -45,6 +66,12 @@ export class ChunkWorkerClient {
       if (job.slice.buffer instanceof ArrayBuffer) transfer.push(job.slice.buffer);
     }
     this.worker.postMessage(request, transfer);
+  }
+
+  requestShared(epoch: number, chunks: readonly ChunkKeyJob[]): void {
+    if (this.terminated || chunks.length === 0) return;
+    const request: ChunkSharedMeshRequest = { type: 'meshShared', epoch, chunks };
+    this.worker.postMessage(request);
   }
 
   terminate(): void {

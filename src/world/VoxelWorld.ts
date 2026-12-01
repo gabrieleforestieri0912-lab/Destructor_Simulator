@@ -3,8 +3,9 @@ import { CHUNK, GY, GRID, SX, SY, SZ, TARGET, VS } from './constants';
 import { MAT } from './materials';
 import { buildChunkGeometry, buffersToGeometry, type VoxelReader } from './ChunkMesher';
 import { extractChunkSlice } from '../engine/chunkSlice';
+import { sharedBufferOf } from '../engine/sharedMemory';
 import { ChunkWorkerClient } from './chunkWorkerClient';
-import type { ChunkMeshResult, ChunkSliceJob } from './chunkWorkerProtocol';
+import type { ChunkKeyJob, ChunkMeshResult, ChunkSliceJob } from './chunkWorkerProtocol';
 import { createSurfaceTextures } from './textures';
 import { countTargetVoxels } from './targetCount';
 import { VoxelDataStore } from '../engine/voxelDataStore';
@@ -83,6 +84,7 @@ export class VoxelWorld implements VoxelReader {
   supportTimer = 0;
 
   private workerClient: ChunkWorkerClient | null;
+  private workerShared = false;
   private workerBusy = false;
   private workerEpoch = 0;
   private workerStartedAt = 0;
@@ -99,7 +101,7 @@ export class VoxelWorld implements VoxelReader {
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer, dataStore?: VoxelDataStore) {
     this.scene = scene;
-    this.dataStore = dataStore ?? new VoxelDataStore();
+    this.dataStore = dataStore ?? new VoxelDataStore(undefined, true);
     this.visit = new Uint32Array(GRID.sx * GRID.sy * GRID.sz);
 
     this.group = new THREE.Group();
@@ -153,6 +155,10 @@ export class VoxelWorld implements VoxelReader {
       onResult: (epoch, results) => this.handleWorkerResult(epoch, results),
       onFailure: () => this.disableWorker(),
     });
+    const shared = sharedBufferOf(this.data);
+    if (this.workerClient !== null && shared !== null) {
+      this.workerShared = this.workerClient.share(shared, GRID);
+    }
   }
 
   idx(x: number, y: number, z: number): number {
@@ -237,6 +243,7 @@ export class VoxelWorld implements VoxelReader {
   private disableWorker(): void {
     this.workerClient?.terminate();
     this.workerClient = null;
+    this.workerShared = false;
     this.workerBusy = false;
     this.workerStartedAt = 0;
     for (const key of this.pendingWorker) this.dirty.add(key);
@@ -255,22 +262,31 @@ export class VoxelWorld implements VoxelReader {
     if (keys.length === 0) return;
 
     const jobs: ChunkSliceJob[] = [];
+    const sharedJobs: ChunkKeyJob[] = [];
     for (const key of keys) {
       this.dirty.delete(key);
       this.pendingWorker.add(key);
       const { cx, cy, cz } = this.chunkCoords(key);
-      jobs.push({
-        key,
-        cx,
-        cy,
-        cz,
-        slice: extractChunkSlice(this.data, GRID, cx, cy, cz),
-      });
+      if (this.workerShared) {
+        sharedJobs.push({ key, cx, cy, cz });
+      } else {
+        jobs.push({
+          key,
+          cx,
+          cy,
+          cz,
+          slice: extractChunkSlice(this.data, GRID, cx, cy, cz),
+        });
+      }
     }
 
     this.workerBusy = true;
     this.workerStartedAt = performance.now();
-    client.request(this.workerEpoch, jobs);
+    if (this.workerShared) {
+      client.requestShared(this.workerEpoch, sharedJobs);
+    } else {
+      client.request(this.workerEpoch, jobs);
+    }
   }
 
   private applyMesh(

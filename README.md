@@ -31,6 +31,12 @@ npm run build
 npm run preview
 ```
 
+`vite.config.ts` imposta gli header `Cross-Origin-Opener-Policy: same-origin` e
+`Cross-Origin-Embedder-Policy: require-corp` su sviluppo e anteprima: sono necessari per
+l'isolamento cross-origin e quindi per `SharedArrayBuffer`. Un host di produzione deve
+inviare gli stessi header; senza di essi l'app funziona, ma il meshing usa il percorso a
+slice invece della memoria condivisa.
+
 ## Comandi
 
 | Tasto | Azione |
@@ -92,7 +98,9 @@ conseguenti.
   `aRough`/`aMetal`. Il vetro è in un bucket trasparente separato.
 - **Separazione engine/viewer**: il calcolo geometrico vive in `src/engine/` e non importa
   Three.js; `src/world/ChunkMesher.ts` converte i buffer in geometrie del renderer. I chunk
-  sporchi vengono meshati in un Web Worker con fallback sincrono.
+  sporchi vengono meshati in un Web Worker; con l'isolamento cross-origin il worker legge lo
+  stesso `SharedArrayBuffer` dei voxel, altrimenti riceve slice da 18³ voxel. Se il worker non
+  è disponibile si usa il percorso sincrono.
 - **Crolli**: quando si rimuove un voxel, una BFS parte dai voxel adiacenti e verifica il
   collegamento a terra. I componenti non supportati vengono rimossi e trasformati in detriti.
   È una simulazione geometrica, non una verifica strutturale.
@@ -137,10 +145,12 @@ npm run check:colors
 ## Prestazioni
 
 Il costo principale è la ricostruzione delle mesh dei chunk vicini alla demolizione. Il
-meshing dei chunk sporchi avviene in un Web Worker, quindi il thread principale resta libero;
-se il Worker non è disponibile si usa il percorso sincrono. Con l'ispezione e la demolizione
-vengono toccati pochi chunk per operazione; con esplosioni e bulldozer molti di più. Se su una
-macchina meno recente il frame rate scende:
+meshing dei chunk sporchi avviene in un Web Worker, quindi il thread principale resta libero.
+Con l'isolamento cross-origin il worker legge direttamente il buffer voxel condiviso, senza
+copiare le slice; senza isolamento riceve una slice di 18³ voxel per chunk. Se il Worker non è
+disponibile si usa il percorso sincrono. Con l'ispezione e la demolizione vengono toccati
+pochi chunk per operazione; con esplosioni e bulldozer molti di più. Se su una macchina meno
+recente il frame rate scende:
 
 - ridurre i limiti di detriti e particelle in `src/world/constants.ts`;
 - abbassare il pixel ratio massimo in `Simulator.setupRenderer`;

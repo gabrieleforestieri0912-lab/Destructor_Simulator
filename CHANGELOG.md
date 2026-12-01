@@ -184,3 +184,12 @@
 - VoxelWorld invia i chunk sporchi al worker e ignora le risposte di richieste precedenti tramite epoch.
 - Aggiunti test di equivalenza tra slice e lettore completo (137 test totali).
 - Aggiornata la documentazione, incluso docs/architettura.md e docs/decisioni.md.
+
+### Fase 26 - Memoria condivisa per il meshing
+
+- Aggiunto src/engine/sharedMemory.ts: rilevamento dell'isolamento cross-origin e allocazione del buffer voxel.
+- VoxelDataStore usa SharedArrayBuffer quando disponibile; il worker legge direttamente il mondo senza copiare slice.
+- Aggiunti gli header COOP/COEP a sviluppo e anteprima in vite.config.ts, con fallback a slice senza isolamento.
+- Aggiunti src/engine/chunkShared.ts e test di equivalenza tra mondo condiviso, lettore completo e slice (143 test totali).
+- Valutato OffscreenCanvas e non applicato al meshing, che produce buffer e non pixel.
+- Aggiornata la documentazione, incluso README.md, docs/architettura.md e docs/decisioni.md.

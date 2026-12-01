@@ -1,12 +1,14 @@
 import { GRID } from '../world/constants';
+import { createVoxelBuffer } from './sharedMemory';
 
 /** Store headless dei voxel: possiede i dati e le operazioni base, senza dipendenze dal DOM. */
 export class VoxelDataStore {
   readonly data: Uint8Array;
   readonly grid = GRID;
 
-  constructor(data?: Uint8Array) {
-    this.data = data ?? new Uint8Array(GRID.sx * GRID.sy * GRID.sz);
+  constructor(data?: Uint8Array, shared = false) {
+    const length = GRID.sx * GRID.sy * GRID.sz;
+    this.data = data ?? (shared ? createVoxelBuffer(length) : new Uint8Array(length));
   }
 
   get(x: number, y: number, z: number): number {

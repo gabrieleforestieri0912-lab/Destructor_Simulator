@@ -1,6 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+/** Header richiesti da SharedArrayBuffer: isolamento cross-origin. */
+const isolationHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+};
+
 export default defineConfig({
   base: './',
   resolve: {
@@ -11,6 +17,10 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    headers: isolationHeaders,
+  },
+  preview: {
+    headers: isolationHeaders,
   },
   build: {
     target: 'es2020',
