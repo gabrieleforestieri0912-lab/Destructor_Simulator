@@ -135,3 +135,9 @@
 - Aggiunto comando G per importare metadati IFC.
 - Aggiunti test sui metadati IFC (100 test totali).
 - Aggiornata la documentazione, incluso docs/controlli.md e docs/decisioni.md.
+### Fase 16 — Export/import scenari
+
+- Aggiunto src/modules/scenarioExport.ts: serializzazione e parsing di scenari in JSON.
+- Aggiunti pulsanti **ESPORTA SCENARI** e **IMPORTA SCENARI** nel pannello.
+- Aggiunti test sull'export/import (102 test totali).
+- Aggiornata la documentazione, incluso docs/decisioni.md.

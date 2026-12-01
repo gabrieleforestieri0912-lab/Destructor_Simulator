@@ -124,3 +124,8 @@ Le decisioni ambigue del prompt vengono annotate qui, per fase. Quando una scelt
 - **Ambito interpretato**: la Fase 15 aggiunge l'estrazione di metadati da file IFC, senza voxelizzazione né dipendenze esterne. Non vengono ancora aggiunti import IFC completo, scenari multiutente o separazione completa ngine/iewer/modules.
 - **Importazione**: il file viene letto nel browser e analizzato riga per riga; vengono contate le entità per tipo e estratti i nomi di progetto, sito ed edificio.
 - **Limiti**: non viene generata geometria né voxelizzazione. I file IFC complessi possono essere grandi e il parsing è lineare.
+## Fase 16
+
+- **Ambito interpretato**: la Fase 16 aggiunge l'export/import di scenari in JSON per la condivisione tra utenti, senza backend. Non vengono ancora aggiunti IFC completo, scenari multiutente in tempo reale o separazione completa ngine/iewer/modules.
+- **Formato**: il file contiene versione, nome progetto, data di esportazione e lista di scenari. L'importazione valida il formato e aggiunge gli scenari fino al limite di cinque.
+- **Limiti**: non c'è sincronizzazione in tempo reale né controllo di concorrenza. Gli scenari importati non vengono salvati nel file .demoplan.

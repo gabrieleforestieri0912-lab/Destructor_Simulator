@@ -205,6 +205,8 @@ export class ModulesPanel extends LitElement {
   onDeleteScenario: ((id: string) => void) | null = null;
   onSelectScenario: ((id: string | null) => void) | null = null;
   onExportScenario: (() => void) | null = null;
+  onExportScenarios: (() => void) | null = null;
+  onImportScenarios: (() => void) | null = null;
 
   override render() {
     return html`
@@ -453,6 +455,12 @@ export class ModulesPanel extends LitElement {
         <button ?disabled=${selected === null} @click=${this.handleExportScenario}>
           ${t('module.scenario.export')}
         </button>
+        <button @click=${this.handleExportScenarios}>
+          ${t('module.scenario.exportAll')}
+        </button>
+        <button @click=${this.handleImportScenarios}>
+          ${t('module.scenario.importAll')}
+        </button>
       </div>
       ${
         this.scenarios.length === 0
@@ -501,6 +509,14 @@ export class ModulesPanel extends LitElement {
 
   private handleExportScenario(): void {
     this.onExportScenario?.();
+  }
+
+  private handleExportScenarios(): void {
+    this.onExportScenarios?.();
+  }
+
+  private handleImportScenarios(): void {
+    this.onImportScenarios?.();
   }
 }
 

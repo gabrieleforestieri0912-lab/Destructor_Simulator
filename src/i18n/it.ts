@@ -50,6 +50,8 @@ export const it = {
   'module.scenario.save': 'SALVA SCENARIO',
   'module.scenario.delete': 'ELIMINA',
   'module.scenario.export': 'ESPORTA CONFRONTO',
+  'module.scenario.exportAll': 'ESPORTA SCENARI',
+  'module.scenario.importAll': 'IMPORTA SCENARI',
   'module.scenario.empty': 'Nessuno scenario salvato.',
   'module.scenario.captured': 'Salvato',
   'module.scenario.comparison': 'Confronto con lo scenario attuale',

@@ -27,6 +27,7 @@ import { DEFAULT_TOOL, toolById, type ToolId } from '../domain/tools';
 import { materialForVoxel } from '../domain/materialCatalog';
 import { meters, voxelVolume, volumeToMass, type Meters } from '../domain/units';
 import { analyseSite } from '../modules/analysis';
+import { parseScenarioExport, scenarioExportToJson, exportScenarios } from '../modules/scenarioExport';
 import { scanVoxelSurvey, type VoxelSurvey } from '../modules/voxelSurvey';
 import type { EarthworksEstimate } from '../modules/earthworks';
 import type { DemolitionPlan } from '../modules/planning';
@@ -280,6 +281,8 @@ export class Simulator {
     this.modulesPanel.onDeleteScenario = (id) => this.deleteScenario(id);
     this.modulesPanel.onSelectScenario = (id) => this.selectScenario(id);
     this.modulesPanel.onExportScenario = () => this.exportScenarioComparison();
+    this.modulesPanel.onExportScenarios = () => this.exportScenariosJson();
+    this.modulesPanel.onImportScenarios = () => this.importScenariosJson();
     this.syncToolPanel();
     this.syncModulesPanel();
     this.audio = new AudioEngine();
@@ -1199,6 +1202,49 @@ export class Simulator {
       logger.error('esportazione xlsx fallita', { error });
       this.hud.toast('ESPORTAZIONE FALLITA', 2500);
     }
+  }
+
+  private exportScenariosJson(): void {
+    if (this.scenarios.length === 0) {
+      this.hud.toast('NESSUNO SCENARIO DA ESPORTARE', 1500);
+      return;
+    }
+    const data = exportScenarios(this.scenarios, this.simName);
+    const text = scenarioExportToJson(data);
+    try {
+      downloadTextFile('demoplan-scenari.json', text, 'application/json;charset=utf-8');
+      this.hud.toast('SCENARI ESPORTATI', 1200);
+    } catch (error) {
+      logger.error('esportazione scenari fallita', { error });
+      this.hud.toast('ESPORTAZIONE FALLITA', 2500);
+    }
+  }
+
+  private importScenariosJson(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.addEventListener('change', async (ev) => {
+      const target = ev.target;
+      if (!(target instanceof HTMLInputElement)) return;
+      const file = target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = parseScenarioExport(text);
+        if (parsed === null) {
+          this.hud.toast('FILE SCENARI NON VALIDO', 2500);
+          return;
+        }
+        this.scenarios = [...this.scenarios, ...parsed.scenarios].slice(0, 5);
+        this.syncModulesPanel();
+        this.hud.toast('SCENARI IMPORTATI', 1200);
+      } catch (error) {
+        logger.error('importazione scenari fallita', { error });
+        this.hud.toast('IMPORTAZIONE FALLITA', 2500);
+      }
+    });
+    input.click();
   }
 
   private setDesignLevel(value: number): void {

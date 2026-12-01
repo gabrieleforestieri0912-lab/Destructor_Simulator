@@ -52,6 +52,8 @@ export const en: Readonly<Record<TranslationKey, string>> = Object.freeze({
   'module.scenario.save': 'SAVE SCENARIO',
   'module.scenario.delete': 'DELETE',
   'module.scenario.export': 'EXPORT COMPARISON',
+  'module.scenario.exportAll': 'EXPORT SCENARIOS',
+  'module.scenario.importAll': 'IMPORT SCENARIOS',
   'module.scenario.empty': 'No saved scenarios.',
   'module.scenario.captured': 'Saved',
   'module.scenario.comparison': 'Comparison with current scenario',
