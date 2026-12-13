@@ -1,17 +1,23 @@
 # Destructor Simulator
 
-Sandbox di demolizione voxel in prima persona, interamente in JavaScript con **Three.js** e **Vite**.
+**[▶ Prova la demo nel browser](https://gabrieleforestieri0912-lab.github.io/Destructor_Simulator/)**
 
-Una villa a due piani generata proceduralmente (giardino, recinzione, auto, alberi) costruita
-cubo per cubo: **ogni voxel è distruggibile**, pavimenti e fondamenta comprese. La struttura
-crolla davvero quando perde i supporti, con detriti, polvere, schegge, suoni sintetizzati e
-post-processing.
+Sandbox voxel in prima persona, interamente in JavaScript con **Three.js** e **Vite**: un prato
+generato proceduralmente con alberi, dove ogni blocco si può rompere, raccogliere e ricollocare.
+
+![Il prato con gli alberi all'avvio della simulazione](docs/media/anteprima.jpg)
+
+> **English.** Destructor Simulator is a first-person voxel sandbox that runs in the browser
+> (Three.js + Vite). Break blocks, collect them into an 8-slot inventory and place them back,
+> fly around freely, inspect floating blocks with the structural view, and save or load the map
+> as JSON. [Play the demo](https://gabrieleforestieri0912-lab.github.io/Destructor_Simulator/), or
+> run it locally with `npm install` and `npm run dev`.
 
 ## Requisiti
 
 - Node.js 18+ (testato con Node 22)
 - Browser desktop con WebGL2 (Chrome, Edge, Firefox)
-- Consigliata una GPU dedicata per i 60 FPS a qualità alta
+- Consigliata una GPU dedicata per la qualità alta
 
 ## Installazione e avvio
 
@@ -22,8 +28,8 @@ npm install
 npm run dev
 ```
 
-Apri l'indirizzo mostrato da Vite (di solito `http://localhost:5173`) e clicca
-**CLICCA PER GIOCARE**.
+Apri l'indirizzo mostrato da Vite (di solito `http://localhost:5173`), premi **CREA SIMULAZIONE**,
+scegli le impostazioni e premi **AVVIA SIMULAZIONE**.
 
 Build di produzione:
 
@@ -32,51 +38,53 @@ npm run build
 npm run preview
 ```
 
+Ogni push su `master` ripubblica la demo su GitHub Pages (`.github/workflows/pages.yml`).
+
+## Impostazioni della simulazione
+
+| Impostazione | Effetto |
+| --- | --- |
+| Nome e seed | Il seed rende la mappa riproducibile; vuoto = casuale |
+| Raggio chunk | Quanti chunk restano caricati intorno al giocatore (2–8) |
+| Gravità | Da 1 a 30 m/s² |
+
+Qualità, crolli strutturali e drop materiali compaiono nel menu ma nella versione attuale non
+cambiano il gioco: i blocchi rotti vanno direttamente nell'inventario.
+
 ## Comandi
 
 | Tasto | Azione |
 | --- | --- |
 | `WASD` | Movimento |
 | `Mouse` | Mira |
-| `LMB` | Usa lo strumento attivo |
-| `1` – `4` | Mazza, Trapano, Esplosivi, Laser |
-| `5` / `E` | Entra o esci dal bulldozer (se sei vicino) |
-| `Shift` | Corsa |
+| Click sinistro | Rompi blocco (i materiali più duri richiedono più colpi) |
+| Click destro | Posiziona il materiale selezionato |
+| Rotella | Seleziona il materiale |
+| `E` | Inventario |
+| `P` | Cambia vista (prima persona, terza persona, frontale) |
+| `Shift` | Scatto |
 | `Spazio` | Salto |
 | `V` | Volo libero |
-| `R` (due volte) | Rigenera una nuova mappa |
+| `R` | Rigenera la mappa |
 | `M` | Muto |
-| `H` | Mostra/nascondi i comandi |
+| `K` | Analisi strutturale: segna in rosso i blocchi senza appoggio |
+| `H` | Mostra o nasconde i comandi |
+| `Ctrl+S` / `Ctrl+O` | Salva la mappa in `destructor-map.json` / carica una mappa |
 | `Esc` | Pausa |
-
-Nel bulldozer: `W/S` acceleratore e retromarcia, `A/D` sterzo, `E` per scendere.
-
-## Strumenti
-
-- **Mazza** — colpo pesante ravvicinato, buono per aprire varchi.
-- **Trapano** — distruzione continua a corto raggio.
-- **Esplosivi** — granata a tempo con onda d'urto, flash e detonazione a catena.
-- **Laser** — taglio continuo a distanza con raggio visibile.
-- **Bulldozer** — veicolo guidabile con lama frontale che abbatte tutto sul suo cammino.
 
 ## Come funziona
 
-- **Mondo voxel puro**: griglia `128 × 48 × 128` (32 m × 12 m × 32 m), 1 voxel = 25 cm.
-  I dati stanno in un unico `Uint8Array`; la superficie esterna è a 2,5 m.
+- **Mondo voxel**: griglia `128 × 320 × 128` in un unico `Uint8Array`; il terreno arriva a `y = 10`.
 - **Meshing a chunk**: chunk da `16³` voxel, ognuno con una `BufferGeometry` unita,
-  ambient occlusion cotta per vertice, vertex color per materiale e attributi custom
-  `aRough`/`aMetal` per il look PBR. Il vetro è in un bucket trasparente separato.
-- **Crolli strutturali**: quando si distrugge qualcosa, una BFS parte dai voxel rimossi e
-  verifica il collegamento a terra. I componenti non supportati vengono rimossi e
-  trasformati in detriti (raggruppati in blocchi per i crolli grossi).
-- **Distruzione**: sfere e box voxel (`destroySphere`/`destroyBox`) con bordo irregolare;
-  il raycast DDA sceglie il punto di impatto.
-- **Fisica leggera fatta a mano**: detriti e particelle sono `InstancedMesh`/`Points`
-  simulati su CPU, senza motore fisico.
-- **Audio procedurale**: Web Audio API, nessun file audio. Impatti per materiale,
-  esplosioni, trapano, laser, motore del bulldozer e ambiente.
-- **Rendering**: Sky fisico, ombre PCF soft, `RoomEnvironment` per i riflessi,
-  bloom, SMAA, ACES tone mapping.
+  ambient occlusion cotta per vertice e vertex color per materiale.
+- **Rottura progressiva**: ogni materiale ha una durezza (da 2 a 6 colpi); il raycast DDA
+  sceglie il blocco mirato.
+- **Inventario e costruzione**: i blocchi rotti finiscono nell'inventario a 8 caselle e si
+  possono ricollocare con il click destro.
+- **Analisi strutturale**: una BFS cerca i blocchi non collegati al terreno e li evidenzia.
+- **Ciclo giorno/notte**, minimappa e barra della vita.
+- **Audio procedurale**: Web Audio API, nessun file audio.
+- **Rendering**: cielo fisico, ombre soft, bloom, SMAA, ACES tone mapping.
 
 ## Struttura del progetto
 
@@ -85,40 +93,39 @@ index.html                  HUD, overlay e canvas
 src/
   main.js                   entry point
   style.css                 stile di HUD e overlay
-  core/Game.js              orchestrazione, input, punteggio, post-processing
+  core/Game.js              orchestrazione, input, inventario, post-processing
   world/
-    constants.js            dimensioni, spawn, area obiettivo
+    constants.js            dimensioni del mondo e spawn
     materials.js            tabella materiali e proprietà PBR
-    textures.js             texture di dettaglio + normal map procedurali
+    textures.js             texture procedurali
     ChunkMesher.js          generazione mesh per chunk con AO
-    VoxelWorld.js           dati voxel, raycast, distruzione, supporti, crolli
-    worldgen.js             villa, giardino, recinzione, auto, alberi
+    VoxelWorld.js           dati voxel, raycast, supporti, crolli
+    worldgen.js             prato e alberi
   player/
     Player.js               controller FPS, collisioni AABB, volo, head bob
-    Tools.js                viewmodel e logica dei 4 strumenti
-    Bulldozer.js            modello, guida e lama demolitrice
   fx/
     Debris.js               detriti instanziati
     Particles.js            polvere, fumo, scintille
     AudioEngine.js          audio sintetizzato
   ui/HUD.js                 aggiornamento HUD
+docs/                       note su architettura, audio, controlli e mondo
 ```
 
-## Note sulle prestazioni
+`src/player/Tools.js` e `src/player/Bulldozer.js` vengono da una versione precedente con
+strumenti di demolizione e bulldozer: sono ancora nel repository ma il gioco non li usa.
 
-Il collo di bottiglia è la ricostruzione delle mesh dei chunk vicini alla distruzione.
-Con la mazza o il trapano vengono toccati pochi chunk per colpo; con le esplosioni e il
-bulldozer molti di più. Se su una macchina meno recente scende sotto i 60 FPS si può:
+## Prestazioni
 
-- abbassare `MAX_DEBRIS` / `MAX_PARTICLES` in `src/world/constants.js`;
-- ridurre il pixel ratio massimo in `Game.setupRenderer`;
-- disattivare lo shadow map o il pass SMAA in `Game.setupPost`.
+Il costo principale è la ricostruzione delle mesh dei chunk toccati. Se il frame rate scende:
 
-## Limiti noti
+- scegli un raggio chunk più piccolo all'avvio, o dal menu di pausa;
+- abbassa `MAX_DEBRIS` / `MAX_PARTICLES` in `src/world/constants.js`.
 
-- Niente salvataggio: ogni ricaricamento rigenera una mappa nuova.
-- Il bulldozer non ha collisioni proprie: avanza distruggendo ciò che ha davanti.
-- L'acqua e i fluidi non sono simulati.
+## Branch `phase/*`
+
+I branch `phase/0-tooling` … `phase/26-shared-memory` contengono **DemoPlan**, un'evoluzione
+in TypeScript pensata come strumento tecnico per pianificare demolizioni (moduli di analisi,
+report PDF/XLSX, import OBJ/IFC, undo/redo). Non è unita a `master`.
 
 ## Licenza
 
