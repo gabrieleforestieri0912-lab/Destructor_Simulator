@@ -119,3 +119,7 @@ bulldozer molti di più. Se su una macchina meno recente scende sotto i 60 FPS s
 - Niente salvataggio: ogni ricaricamento rigenera una mappa nuova.
 - Il bulldozer non ha collisioni proprie: avanza distruggendo ciò che ha davanti.
 - L'acqua e i fluidi non sono simulati.
+
+## Licenza
+
+Rilasciato sotto licenza **MIT**. Vedi [LICENSE](LICENSE).
