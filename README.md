@@ -7,17 +7,17 @@ cubo per cubo: **ogni voxel è distruggibile**, pavimenti e fondamenta comprese.
 crolla davvero quando perde i supporti, con detriti, polvere, schegge, suoni sintetizzati e
 post-processing.
 
-![Vista della villa](docs/screenshot.png)
-
 ## Requisiti
 
 - Node.js 18+ (testato con Node 22)
 - Browser desktop con WebGL2 (Chrome, Edge, Firefox)
 - Consigliata una GPU dedicata per i 60 FPS a qualità alta
 
-## Avvio
+## Installazione e avvio
 
 ```bash
+git clone https://github.com/gabrieleforestieri0912-lab/Destructor_Simulator.git
+cd Destructor_Simulator
 npm install
 npm run dev
 ```
